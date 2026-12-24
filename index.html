@@ -16,7 +16,7 @@
     <header>
       <div>
         <img src="/mark.svg" alt="" width="30" /><strong>Row Muster</strong
-        ><span>Account for every row.</span><small>Local session &nbsp; · &nbsp; v0.9.0</small>
+        ><span>Account for every row.</span><small>Local session &nbsp; · &nbsp; v1.0.0</small>
       </div>
     </header>
     <main>
@@ -283,7 +283,10 @@
             <button id="rememberLineage">Record rehearsal</button>
             <button id="lineageHtml">HTML report</button><button id="lineageJson">JSON results</button
             ><button id="lineageCsv">Evidence CSV</button>
+            <button id="verifyLineage">Check rerun</button>
+            <input hidden type="file" accept=".json" id="verifyLineageFile" aria-label="Earlier lineage results" />
           </div>
+          <p id="verifyLineageStatus" role="status"></p>
           <p>
             Every physical row is counted once. A failed group affects each participating record. Link
             file entries are separate. Evidence CSV includes all keys and checked values.
@@ -716,7 +719,10 @@
               <button id="rememberRun">Record rehearsal</button>
               <button id="html">HTML report</button><button id="json">JSON results</button
               ><button id="csv">Exceptions CSV</button>
+              <button id="verifyPair">Check rerun</button>
+              <input hidden type="file" accept=".json" id="verifyPairFile" aria-label="Earlier pair results" />
             </div>
+            <p id="verifyPairStatus" role="status"></p>
             <p id="processingSummary"></p>
             <p>
               HTML reports default to totals only. Detailed reports include project rules and input

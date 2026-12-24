@@ -24,6 +24,36 @@ flowchart TD
 
 [The workspace](../src/workspace.ts) associates file handles and session results with inventory entries. [The comparison UI](../src/main.ts) invalidates stale results and requires review after configuration changes. Downloaded project files omit file handles, raw records and run results. Reopening requires matching headers and column order.
 
+## File contracts
+
+The [Row Muster 1.0.0 JSON Schema](../public/row-muster-1.0.0.schema.json) uses draft-07 and only local references. The same file ships at the root of the static site. Its `oneOf` branches describe complete JSON documents. Use the top-level `format` discriminator before interpreting fields. The application also checks semantics such as field indexes, legal operation settings, exact key references and evidence integrity. Passing structural validation alone cannot authorise a comparison.
+
+| Document | Format | Consumer |
+| --- | --- | --- |
+| Quick comparison project | `row-muster/1` | Open project |
+| Migration inventory, including optional lineage and nested quick mappings | `row-muster/2` | Open project |
+| Portable schema | `row-muster/schema/1` | Import schema |
+| Rehearsal history with findings and decisions | `row-muster-run/1` | Run history |
+| Pair or lineage results | `row-muster/result/1`, `formatVersion` of `1.0.0`, `kind` of `pair` or `lineage` | Check rerun |
+
+The two project identifiers describe different workspaces. Both remain supported. Application versions and document versions evolve separately. Within the 1.x application series, project, schema and history readers should continue accepting valid 1.0 files. A breaking format change requires a new identifier, explicit conversion instructions and tests with earlier documents. Unsupported versions and unknown operations are rejected. Keep originals and save edits as new files. No migration is required for projects, native schemas or histories from 0.9.0.
+
+Table identity is the side and exact name. Mapping indexes are zero-based in saved column order. Preserve array order, explicit scope decisions and rule names. History compares a named check using a configuration signature and tracks findings by check, key tuple and category. Rename a rule only when a new identity is intended. CSV and HTML exports are for inspection and cannot be loaded as results.
+
+### Reproducing results
+
+[Result verification](../src/verification.ts) retains the previous report fields and adds five fields. The stable identity and document checksum are lowercase hexadecimal SHA-256 digests over UTF-8 JSON. To reproduce them, recursively sort object entries by key in ascending JavaScript string order, rebuild plain objects, preserve arrays in order and serialise using compact `JSON.stringify`. Standard JavaScript enumeration places integer index keys first in numeric order. Do not sort rows or normalise strings.
+
+1. For `identity`, omit the top-level `format`, `formatVersion`, `kind`, `identity`, `checksum`, `time` and `processing` fields. Hash the rest, including Row Muster and DuckDB versions, input fingerprints, configuration, decisions with their timestamps, checks, counts and outcome.
+2. For `checksum`, omit only the top-level `checksum`. Hash the whole remaining document, including the identity, completion time and any processing metrics. Changing whitespace or object key order does not change these digests.
+3. For each input file, hash consecutive 4 MiB blocks with SHA-256, concatenate the **binary** digests in order, then hash that byte sequence with SHA-256. This produces `sha256Of4MiBBlockDigests`. The ZIP checksum instead covers the complete archive bytes in one pass.
+
+Pair inputs start with source and destination, then the optional crosswalk and bound related exports in rule order. A check's `referenceInput` is one-based. Lineage inputs follow the anchor and member order, with each link file immediately after its member. Retain the same inventory and its decision history when repeating a run.
+
+**Check rerun** requires the exact supported format, kind, producer and engine versions. It recomputes both digests and compares the stable contents against a completed local run. Neither a checksum nor a claimed outcome is accepted as proof by itself. An unsupported or inconsistent file cannot supply executable rules, replace a project, change an inventory result or clear a finding. Reports from releases before 1.0 lack this contract. Retain those reports and establish a new baseline by rerunning their projects.
+
+Reproducing the evidence establishes agreement within the selected scope. It cannot establish who produced a file, the correctness of a shared mapping assumption, the completeness of an extract or the absence of issues in ignored columns. A failure, warning or incomplete result retains its meaning. See the [walkthrough](user-guide.md#check-a-rerun) and [limits](user-guide.md#operating-limits).
+
 ## Schema interchange
 
 [Catalogue adapters](../src/catalogue.ts) read column rows from CSV and JSON. The [DDL reader](../src/ddl.ts) tokenises a restricted grammar locally, folds bare identifiers by dialect and preserves quoted identifiers. It discards comments and default values. It never sends imported statements to DuckDB. It reports syntax errors with the line and column of the unexpected token. The workspace validates all resulting tables together with the existing inventory before committing the import.

@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.0](https://github.com/ikelaiah/row-muster/releases/tag/v1.0.0) · Stable migration assurance
+
+- Select **Check rerun** after a pair comparison, split or merge to compare it with earlier **JSON results**. Row Muster checks the input fingerprints, configuration, application and engine versions, ledgers and outcomes. Reproducing a failed or incomplete run preserves that outcome.
+- Save versioned results with a stable run identity and an integrity checksum. A different execution time, memory sample or partition layout can still produce the same result.
+- Validate exported projects, schema documents, histories and results against the published [JSON Schema](https://ikelaiah.github.io/row-muster/row-muster-1.0.0.schema.json). The static build includes a local copy.
+- Follow the [four-record walkthrough](https://github.com/ikelaiah/row-muster/blob/v1.0.0/docs/user-guide.md#try-four-records) or run `npm run verify` from the source tree to check a complete save, reopen, rebind and rerun workflow against independently calculated counts and fingerprints.
+
+Open the [live app](https://ikelaiah.github.io/row-muster/) or verify **row-muster-1.0.0-static.zip** against the supplied SHA-256 checksum, extract it and serve the complete folder on localhost or HTTPS.
+
+Existing project, portable schema and history formats remain readable. JSON consumers must allow the additional result metadata. Earlier unversioned results remain useful for manual review. Create a new baseline in 1.0.0 to use **Check rerun**. Checksums cannot establish who supplied a file or whether the extracts were complete.
+
+Review the [operating limits](https://github.com/ikelaiah/row-muster/blob/v1.0.0/docs/user-guide.md#operating-limits) before running large comparisons. The 10,000-row workload missed its three-second target in the previous Windows benchmarks.
+
 ## [0.9.0](https://github.com/ikelaiah/row-muster/releases/tag/v0.9.0) · Release hardening
 
 - Choose **Download totals** for a printable summary without identifiers, field names, values, fingerprints or reviewer notes. Detailed HTML remains available. Sensitive results, evidence, registers and histories now ask for confirmation before download.

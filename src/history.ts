@@ -113,12 +113,25 @@ export function compareRuns(runs: Snapshot[], base: number, current: number): Ch
   return rows
 }
 
+// Object insertion order in imported projects does not change the meaning of a check.
+export function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical)
+  if (value && typeof value === 'object')
+    return Object.fromEntries(
+      Object.entries(value)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([k, v]) => [k, canonical(v)])
+    )
+  return value
+}
+
 export async function digest(value: unknown) {
   const data = new TextEncoder().encode(JSON.stringify(value))
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', data))
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
 }
 const format = 'row-muster-run/1'
+export class HistoryFormatError extends Error {}
 export const maxHistory = 32 * 1024 * 1024
 export async function archive(book: HistoryBook) {
   return JSON.stringify({ format, book, checksum: await digest(book) })
@@ -141,9 +154,11 @@ const date = (x: string) => label(x) && new Date(x).toISOString() === x
 export async function readHistory(text: string): Promise<HistoryBook> {
   requireValid(new Blob([text]).size <= maxHistory)
   const data = JSON.parse(text)
+  if (data?.format !== format)
+    throw new HistoryFormatError('Unsupported history format. Choose a row-muster-run/1 rehearsal history.')
   shape(data, 'format book checksum')
   const book: HistoryBook = data.book
-  requireValid(data.format === format && data.checksum === (await digest(book)))
+  requireValid(data.checksum === (await digest(book)))
   shape(book, 'series runs decisions')
   requireValid(
     label(book.series) && Array.isArray(book.runs) && book.runs.length && Array.isArray(book.decisions)

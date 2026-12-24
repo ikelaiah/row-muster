@@ -1,0 +1,740 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ikelaiah.github.io/row-muster/row-muster-1.0.0.schema.json",
+  "title": "Row Muster 1.0.0 file contracts",
+  "description": "Structural validation for quick and inventory projects, portable schemas, rehearsal histories and comparison results. The application also checks references, transformation settings, limits and evidence integrity.",
+  "oneOf": [
+    {"$ref": "#/definitions/project"},
+    {"$ref": "#/definitions/inventory"},
+    {"$ref": "#/definitions/schema"},
+    {"$ref": "#/definitions/history"},
+    {"$ref": "#/definitions/pair"},
+    {"$ref": "#/definitions/lineage"}
+  ],
+  "definitions": {
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "headers", "empty", "exclude", "fields"],
+      "properties": {
+        "format": {"const": "row-muster/1"},
+        "headers": {"type": "array", "items": {"$ref": "#/definitions/headers"}, "minItems": 2, "maxItems": 2},
+        "empty": {"enum": ["distinct", "null", "text"]},
+        "exclude": {
+          "anyOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["column", "equals", "reason"],
+              "properties": {
+                "column": {"type": "integer", "minimum": 0},
+                "equals": {"type": "string"},
+                "reason": {"type": "string"}
+              }
+            }
+          ]
+        },
+        "fields": {"type": "array", "items": {"$ref": "#/definitions/field"}, "minItems": 1, "maxItems": 512},
+        "profiling": {"enum": ["mapped", "all"]},
+        "rules": {"type": "array", "items": {"$ref": "#/definitions/rule"}, "maxItems": 50},
+        "crosswalk": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["headers", "source", "target"],
+          "properties": {
+            "headers": {"$ref": "#/definitions/headers"},
+            "source": {
+              "type": "array",
+              "items": {"type": "integer", "minimum": 0},
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "target": {
+              "type": "array",
+              "items": {"type": "integer", "minimum": 0},
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          }
+        }
+      }
+    },
+    "headers": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "minItems": 1,
+      "maxItems": 256,
+      "uniqueItems": true
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target", "key", "op", "option", "nullable"],
+      "properties": {
+        "source": {"type": "integer", "minimum": 0},
+        "target": {"type": "integer", "minimum": -1},
+        "key": {"type": "boolean"},
+        "op": {
+          "enum": [
+            "Text",
+            "Trim",
+            "DD/MM/YYYY",
+            "MM/DD/YYYY",
+            "ISO date",
+            "Decimal",
+            "Code map",
+            "Uppercase",
+            "Lowercase",
+            "Integer",
+            "Default",
+            "Constant",
+            "Join fields",
+            "Split field",
+            "If equal",
+            "UTC timestamp"
+          ]
+        },
+        "option": {"type": "string"},
+        "nullable": {"type": "boolean"}
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind", "severity", "side", "column", "when", "equals", "settings"],
+      "properties": {
+        "name": {"type": "string"},
+        "kind": {
+          "enum": [
+            "Required",
+            "Allowed values",
+            "Unique",
+            "Numeric range",
+            "Date order",
+            "Reference exists",
+            "Cardinality",
+            "Preserved relationship",
+            "Group totals",
+            "Exclusion cutoff"
+          ]
+        },
+        "severity": {"enum": ["Blocking", "Warning"]},
+        "side": {"enum": [0,1]},
+        "column": {"type": "integer", "minimum": 0},
+        "when": {"type": "integer", "minimum": -1},
+        "equals": {"type": "string"},
+        "settings": {"type": "object", "additionalProperties": {"type": "string"}}
+      }
+    },
+    "inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "name", "tables", "views"],
+      "properties": {
+        "format": {"const": "row-muster/2"},
+        "name": {"type": "string"},
+        "tables": {"type": "array", "items": {"$ref": "#/definitions/table"}},
+        "views": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "filter"],
+            "properties": {
+              "name": {"type": "string"},
+              "filter": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["search", "side", "scope", "treatment", "state"],
+                "properties": {
+                  "search": {"type": "string"},
+                  "side": {"type": "string"},
+                  "scope": {"type": "string"},
+                  "treatment": {"type": "string"},
+                  "state": {"type": "string"}
+                }
+              }
+            }
+          }
+        },
+        "lineage": {"type": "array", "items": {"$ref": "#/definitions/plan"}}
+      }
+    },
+    "table": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["side", "name", "columns", "rows", "history", "mapping"],
+      "properties": {
+        "side": {"enum": ["Source", "Destination"]},
+        "name": {"type": "string"},
+        "columns": {"type": "array", "items": {"$ref": "#/definitions/column"}, "minItems": 1, "maxItems": 256},
+        "rows": {"anyOf": [{"type": "integer", "minimum": 0},{"type": "null"}]},
+        "history": {"type": "array", "items": {"$ref": "#/definitions/decision"}},
+        "mapping": {"anyOf": [{"type": "null"},{"$ref": "#/definitions/project"}]},
+        "metadata": {"$ref": "#/definitions/metadata"}
+      }
+    },
+    "column": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type", "key", "constraint", "reference"],
+      "properties": {
+        "name": {"type": "string"},
+        "type": {"type": "string"},
+        "key": {"type": "string"},
+        "constraint": {"type": "string"},
+        "reference": {"type": "string"},
+        "quoted": {"type": "boolean"}
+      }
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scope", "treatment", "target", "reason", "owner", "column", "equals", "at"],
+      "properties": {
+        "scope": {"enum": ["Pending", "In scope", "Partial", "Out of scope"]},
+        "treatment": {
+          "enum": ["Undecided", "Direct", "Transformed", "Split", "Consolidated", "Archived", "Replaced"]
+        },
+        "target": {"type": "string"},
+        "reason": {"type": "string"},
+        "owner": {"type": "string"},
+        "column": {"type": "string"},
+        "equals": {"type": "string"},
+        "at": {"type": "string"}
+      }
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind", "anchor", "members", "tolerance"],
+      "properties": {
+        "name": {"type": "string"},
+        "kind": {"enum": ["Split", "Merge"]},
+        "anchor": {"$ref": "#/definitions/anchor"},
+        "members": {"type": "array", "items": {"$ref": "#/definitions/member"}, "minItems": 1},
+        "tolerance": {"type": "string"}
+      }
+    },
+    "anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["table", "key", "value", "amount"],
+      "properties": {
+        "table": {"type": "string"},
+        "key": {"$ref": "#/definitions/headers"},
+        "value": {"type": "string"},
+        "amount": {"type": "string"}
+      }
+    },
+    "member": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["table", "key", "value", "amount", "via", "confirm", "min", "max"],
+      "properties": {
+        "table": {"type": "string"},
+        "key": {"$ref": "#/definitions/headers"},
+        "value": {"type": "string"},
+        "amount": {"type": "string"},
+        "via": {"type": "array", "items": {"type": "string"}},
+        "confirm": {"type": "boolean"},
+        "min": {"type": "integer", "minimum": 0},
+        "max": {"type": "integer", "minimum": 1}
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "origin",
+        "dialect",
+        "catalogue",
+        "schema",
+        "object",
+        "spelling",
+        "synonyms",
+        "warnings",
+        "keys"
+      ],
+      "properties": {
+        "kind": {"enum": ["TABLE", "VIEW"]},
+        "origin": {"type": "string"},
+        "dialect": {"type": "string"},
+        "catalogue": {"type": "string"},
+        "schema": {"type": "string"},
+        "object": {"type": "string"},
+        "spelling": {"type": "string"},
+        "synonyms": {"type": "array", "items": {"type": "string"}},
+        "warnings": {"type": "array", "items": {"type": "string"}},
+        "keys": {"type": "array", "items": {"$ref": "#/definitions/key"}}
+      }
+    },
+    "key": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name", "columns", "target", "references", "evidence"],
+      "properties": {
+        "kind": {"enum": ["PRIMARY", "UNIQUE", "FOREIGN"]},
+        "name": {"type": "string"},
+        "columns": {"type": "array", "items": {"type": "string"}},
+        "target": {"type": "string"},
+        "references": {"type": "array", "items": {"type": "string"}},
+        "evidence": {"enum": ["declared", "inferred", "confirmed"]}
+      }
+    },
+    "schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "producer", "objects", "columns"],
+      "properties": {
+        "format": {"const": "row-muster/schema/1"},
+        "producer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version"],
+          "properties": {"name": {"type": "string"}, "version": {"type": "string"}}
+        },
+        "objects": {"type": "array", "items": {"$ref": "#/definitions/schemaObject"}, "minItems": 1},
+        "columns": {"type": "array", "items": {"$ref": "#/definitions/schemaColumn"}, "minItems": 1}
+      }
+    },
+    "history": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "book", "checksum"],
+      "properties": {
+        "format": {"const": "row-muster-run/1"},
+        "book": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["series", "runs", "decisions"],
+          "properties": {
+            "series": {"type": "string"},
+            "runs": {"type": "array", "items": {"$ref": "#/definitions/snapshot"}, "minItems": 1},
+            "decisions": {"type": "array", "items": {"$ref": "#/definitions/review"}}
+          }
+        },
+        "checksum": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subject",
+        "name",
+        "version",
+        "engine",
+        "time",
+        "summary",
+        "inputs",
+        "checks",
+        "findings",
+        "passed",
+        "outside"
+      ],
+      "properties": {
+        "subject": {"type": "string"},
+        "name": {"type": "string"},
+        "version": {"type": "string"},
+        "engine": {"type": "string"},
+        "time": {"type": "string"},
+        "summary": {"type": "string"},
+        "inputs": {"type": "array", "items": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "minItems": 2},
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "signature", "status", "complete"],
+            "properties": {
+              "name": {"type": "string"},
+              "signature": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+              "status": {"type": "string"},
+              "complete": {"type": "boolean"}
+            }
+          },
+          "minItems": 1
+        },
+        "findings": {"type": "array", "items": {"$ref": "#/definitions/finding"}},
+        "passed": {"type": "array", "items": {"type": "string"}},
+        "outside": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["check", "key", "category", "evidence"],
+      "properties": {
+        "check": {"type": "string"},
+        "key": {"type": "array", "items": {"anyOf": [{"type": "string"},{"type": "null"}]}, "minItems": 1},
+        "category": {"type": "string"},
+        "evidence": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run", "id", "at", "owner", "reason", "decision"],
+      "properties": {
+        "run": {"type": "integer", "minimum": 0},
+        "id": {"type": "string"},
+        "at": {"type": "string"},
+        "owner": {"type": "string"},
+        "reason": {"type": "string"},
+        "decision": {"enum": ["Investigate", "Fix planned", "Accept exception", "Reopen"]}
+      }
+    },
+    "schemaObject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "rows",
+        "kind",
+        "origin",
+        "dialect",
+        "catalogue",
+        "schema",
+        "object",
+        "spelling",
+        "synonyms",
+        "warnings",
+        "keys"
+      ],
+      "properties": {
+        "name": {"type": "string"},
+        "rows": {"anyOf": [{"type": "integer", "minimum": 0},{"type": "null"}]},
+        "kind": {"enum": ["TABLE", "VIEW"]},
+        "origin": {"type": "string"},
+        "dialect": {"type": "string"},
+        "catalogue": {"type": "string"},
+        "schema": {"type": "string"},
+        "object": {"type": "string"},
+        "spelling": {"type": "string"},
+        "synonyms": {"type": "array", "items": {"type": "string"}},
+        "warnings": {"type": "array", "items": {"type": "string"}},
+        "keys": {"type": "array", "items": {"$ref": "#/definitions/key"}}
+      }
+    },
+    "schemaColumn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["table", "name", "type", "key", "constraint", "reference", "quoted", "normalisedType"],
+      "properties": {
+        "table": {"type": "string"},
+        "name": {"type": "string"},
+        "type": {"type": "string"},
+        "key": {"type": "string"},
+        "constraint": {"type": "string"},
+        "reference": {"type": "string"},
+        "quoted": {"type": "boolean"},
+        "normalisedType": {"type": "string"}
+      }
+    },
+    "pair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "formatVersion",
+        "version",
+        "engine",
+        "time",
+        "identity",
+        "checksum",
+        "kind",
+        "inputs",
+        "project",
+        "processing",
+        "profiles",
+        "counts",
+        "ledger",
+        "advanced",
+        "checks",
+        "outcome"
+      ],
+      "properties": {
+        "format": {"const": "row-muster/result/1"},
+        "formatVersion": {"const": "1.0.0"},
+        "version": {"type": "string"},
+        "engine": {"type": "string"},
+        "time": {"type": "string"},
+        "identity": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "checksum": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "kind": {"const": "pair"},
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["bytes", "format", "sha256Of4MiBBlockDigests"],
+            "properties": {
+              "bytes": {"type": "integer", "minimum": 0},
+              "format": {"enum": ["CSV", "Parquet"]},
+              "sha256Of4MiBBlockDigests": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+              "types": {"type": "array", "items": {"type": "string"}}
+            }
+          },
+          "minItems": 2
+        },
+        "project": {"$ref": "#/definitions/project"},
+        "inventory": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "source", "decision"],
+          "properties": {
+            "name": {"type": "string"},
+            "source": {"type": "string"},
+            "decision": {"$ref": "#/definitions/decision"}
+          }
+        },
+        "processing": {"$ref": "#/definitions/processing"},
+        "profiles": {
+          "type": "array",
+          "items": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "counts": {"$ref": "#/definitions/counts"},
+        "ledger": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {"anyOf": [{"type": "string"},{"type": "integer", "minimum": 0}]},
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "minItems": 7,
+          "maxItems": 8
+        },
+        "translation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rows", "problems"],
+          "properties": {"rows": {"type": "integer", "minimum": 0}, "problems": {"type": "integer", "minimum": 0}}
+        },
+        "advanced": {"type": "array", "items": {"$ref": "#/definitions/profile"}},
+        "checks": {"type": "array", "items": {"$ref": "#/definitions/check"}, "maxItems": 50},
+        "outcome": {
+          "enum": [
+            "Business rules failed",
+            "Exceptions found",
+            "Validation incomplete",
+            "Business rule warnings",
+            "Compared fields match and rules passed",
+            "All compared fields match"
+          ]
+        }
+      }
+    },
+    "processing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "storage",
+        "bytes",
+        "width",
+        "partitions",
+        "target",
+        "largestKey",
+        "largestPartition",
+        "sampledBytes",
+        "elapsedMs"
+      ],
+      "properties": {
+        "storage": {"enum": ["staged", "rescan"]},
+        "bytes": {"type": "integer", "minimum": 0},
+        "width": {"type": "integer", "minimum": 0},
+        "partitions": {"type": "integer", "minimum": 0},
+        "target": {"type": "integer", "minimum": 0},
+        "largestKey": {"type": "integer", "minimum": 0},
+        "largestPartition": {"type": "integer", "minimum": 0},
+        "sampledBytes": {"type": "integer", "minimum": 0},
+        "elapsedMs": {"type": "integer", "minimum": 0}
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "matched",
+        "mismatch",
+        "missing",
+        "unexpected",
+        "excess",
+        "excluded",
+        "unresolvedSource",
+        "unresolvedTarget",
+        "sourceDuplicateKeys",
+        "targetDuplicateKeys",
+        "noTranslation",
+        "ambiguousSource",
+        "ambiguousTarget",
+        "exceptions"
+      ],
+      "properties": {
+        "matched": {"type": "integer", "minimum": 0},
+        "mismatch": {"type": "integer", "minimum": 0},
+        "missing": {"type": "integer", "minimum": 0},
+        "unexpected": {"type": "integer", "minimum": 0},
+        "excess": {"type": "integer", "minimum": 0},
+        "excluded": {"type": "integer", "minimum": 0},
+        "unresolvedSource": {"type": "integer", "minimum": 0},
+        "unresolvedTarget": {"type": "integer", "minimum": 0},
+        "sourceDuplicateKeys": {"type": "integer", "minimum": 0},
+        "targetDuplicateKeys": {"type": "integer", "minimum": 0},
+        "noTranslation": {"type": "integer", "minimum": 0},
+        "ambiguousSource": {"type": "integer", "minimum": 0},
+        "ambiguousTarget": {"type": "integer", "minimum": 0},
+        "exceptions": {"type": "integer", "minimum": 0}
+      }
+    },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "side",
+        "column",
+        "rows",
+        "distinct",
+        "nulls",
+        "empty",
+        "leadingZeros",
+        "suspectEncoding",
+        "excessScale",
+        "overflow",
+        "invalidDates",
+        "shortest",
+        "longest",
+        "order",
+        "findings"
+      ],
+      "properties": {
+        "side": {"type": "string"},
+        "column": {"type": "string"},
+        "rows": {"type": "integer", "minimum": 0},
+        "distinct": {"type": "integer", "minimum": 0},
+        "nulls": {"type": "integer", "minimum": 0},
+        "empty": {"type": "integer", "minimum": 0},
+        "leadingZeros": {"type": "integer", "minimum": 0},
+        "suspectEncoding": {"type": "integer", "minimum": 0},
+        "excessScale": {"type": "integer", "minimum": 0},
+        "overflow": {"type": "integer", "minimum": 0},
+        "invalidDates": {"type": "integer", "minimum": 0},
+        "shortest": {"anyOf": [{"type": "integer", "minimum": 0},{"type": "null"}]},
+        "longest": {"anyOf": [{"type": "integer", "minimum": 0},{"type": "null"}]},
+        "order": {"type": "string"},
+        "findings": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "expectation", "severity", "unit", "applicable", "failed", "status"],
+      "properties": {
+        "name": {"type": "string"},
+        "expectation": {"type": "string"},
+        "severity": {"enum": ["Blocking", "Warning"]},
+        "unit": {"enum": ["rows", "groups", "pairs"]},
+        "referenceInput": {"type": "integer", "minimum": 0},
+        "applicable": {"anyOf": [{"type": "integer", "minimum": 0},{"type": "null"}]},
+        "failed": {"anyOf": [{"type": "integer", "minimum": 0},{"type": "null"}]},
+        "status": {"enum": ["Bind related CSV", "No applicable records", "Passed", "Failed", "Warning"]}
+      }
+    },
+    "lineage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "formatVersion",
+        "version",
+        "engine",
+        "time",
+        "identity",
+        "checksum",
+        "kind",
+        "inventory",
+        "plan",
+        "decisions",
+        "inputs",
+        "ledger",
+        "audit",
+        "summary",
+        "state"
+      ],
+      "properties": {
+        "format": {"const": "row-muster/result/1"},
+        "formatVersion": {"const": "1.0.0"},
+        "version": {"type": "string"},
+        "engine": {"type": "string"},
+        "time": {"type": "string"},
+        "identity": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "checksum": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "kind": {"const": "lineage"},
+        "inventory": {"type": "string"},
+        "plan": {"$ref": "#/definitions/plan"},
+        "decisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["table", "decision"],
+            "properties": {"table": {"type": "string"}, "decision": {"$ref": "#/definitions/decision"}}
+          }
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["bytes", "format", "sha256Of4MiBBlockDigests", "name", "columns"],
+            "properties": {
+              "bytes": {"type": "integer", "minimum": 0},
+              "format": {"enum": ["CSV", "Parquet"]},
+              "sha256Of4MiBBlockDigests": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+              "name": {"type": "string"},
+              "columns": {"$ref": "#/definitions/headers"}
+            }
+          },
+          "minItems": 2
+        },
+        "ledger": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["side", "table", "total", "counts"],
+            "properties": {
+              "side": {"enum": ["Source", "Destination"]},
+              "table": {"type": "string"},
+              "total": {"type": "integer", "minimum": 0},
+              "counts": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}}
+            }
+          },
+          "minItems": 2
+        },
+        "audit": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["links", "invalid"],
+          "properties": {"links": {"type": "integer", "minimum": 0}, "invalid": {"type": "integer", "minimum": 0}}
+        },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["failures", "verified", "pending"],
+          "properties": {
+            "failures": {"type": "integer", "minimum": 0},
+            "verified": {"type": "integer", "minimum": 0},
+            "pending": {"type": "integer", "minimum": 0}
+          }
+        },
+        "state": {"enum": ["Exceptions", "Incomplete", "Matched"]}
+      }
+    }
+  }
+}

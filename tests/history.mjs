@@ -80,7 +80,16 @@ try {
   await el('historyFile').setInputFiles(file('runs.json', archive))
   await el('currentRun').waitFor()
   assert.equal(await el('currentRun').locator('option').count(), 4)
+  await el('historyFile').setInputFiles(
+    file('future.json', archive.replace('row-muster-run/1', 'row-muster-run/2'))
+  )
+  await p.waitForSelector('#historyStatus.problem')
+  assert.match(await text('historyStatus'), /Unsupported history format/)
+  assert.equal(await el('currentRun').locator('option').count(), 4)
   await el('historyFile').setInputFiles(file('bad.json', archive.replace('Casey', 'Alex')))
+  await p.waitForFunction(() =>
+    document.querySelector('#historyStatus').textContent.includes('Unable to process')
+  )
   await p.waitForSelector('#historyStatus.problem')
   assert.equal(await el('currentRun').locator('option').count(), 4)
   console.log('School rehearsals, decisions, reports, privacy and import passed')

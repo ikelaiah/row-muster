@@ -4,6 +4,7 @@ import { keys, values } from './plan'
 import { acrossExports, check, sourceName } from './project'
 import {
   comparable,
+  canonical,
   digest,
   findingId,
   identified,
@@ -22,18 +23,6 @@ export function subject(run: CompletedRun) {
   return r.inventory
     ? JSON.stringify(['Pair', r.inventory.name, r.inventory.source, r.inventory.decision.target])
     : 'Quick compare'
-}
-
-// Object insertion order in imported projects does not change the meaning of a check.
-function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonical)
-  if (value && typeof value === 'object')
-    return Object.fromEntries(
-      Object.entries(value)
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-        .map(([k, v]) => [k, canonical(v)])
-    )
-  return value
 }
 
 type Key = Finding['key']

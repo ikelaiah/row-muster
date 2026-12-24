@@ -4,6 +4,9 @@ import assert from 'node:assert/strict'
 import { downloadText } from './download.mjs'
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const origin = server.resolvedUrls.local[0]
+// ISO timestamps between 10:00 and 19:59 UTC also contain the demo identifier T1.
+const withoutTimestamps = (text) => text.replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, '')
+assert.equal(withoutTimestamps('2026-12-24T10:00:00.000Z T1'), ' T1')
 let browser
 try {
   browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge' })
@@ -53,7 +56,22 @@ try {
     )
   }
   const split = await run('Exceptions')
-  assert.equal(split.version, '0.9.0')
+  assert.equal(split.version, '1.0.0')
+  assert.equal(split.format, 'row-muster/result/1')
+  assert.equal(split.kind, 'lineage')
+  const checkEarlierSplit = async () => {
+    await $('verifyLineageFile').setInputFiles({
+      name: 'split.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(split))
+    })
+    await p.waitForFunction(() => !document.getElementById('verifyLineage').disabled)
+    return text('verifyLineageStatus')
+  }
+  const repeatSplit = await run('Exceptions')
+  assert.notEqual(repeatSplit.time, split.time)
+  assert.equal(repeatSplit.identity, split.identity)
+  assert.match(await checkEarlierSplit(), /Run reproduced.*Exceptions/)
   assert.deepEqual(
     split.ledger.map((r) => r.total),
     [4, 3, 3]
@@ -83,9 +101,13 @@ try {
   assert.match(totals, /Record accounting/)
   assert.doesNotMatch(totals, /sha256|110\.00|F2|T1/)
   for (const table of split.ledger) assert.ok(!totals.includes(table.table))
-  assert.doesNotMatch((await save('lineageHtml')) + JSON.stringify(split), /F2|T1|110\.00/)
+  assert.doesNotMatch(
+    withoutTimestamps((await save('lineageHtml')) + JSON.stringify(split)),
+    /F2|T1|110\.00/
+  )
   await pick('lineagePlans', '1')
   const merge = await run('Matched')
+  assert.match(await checkEarlierSplit(), /Configuration or scope differs/)
   assert.deepEqual(
     merge.ledger.map((l) => l.counts.Verified),
     [2, 3, 2]
@@ -105,7 +127,7 @@ try {
   assert.match(await text('objects'), /Incomplete/)
   const project = JSON.parse(await save('save'))
   assert.equal(project.lineage.length, 2)
-  assert.doesNotMatch(JSON.stringify(project), /110\.00|T1|\.csv|Verified/)
+  assert.doesNotMatch(withoutTimestamps(JSON.stringify(project)), /110\.00|T1|\.csv|Verified/)
   const bad = structuredClone(project)
   bad.lineage[0].members[0].via = ['missing']
   await $('project').setInputFiles(file('bad.json', JSON.stringify(bad)))

@@ -3,6 +3,7 @@ import { reviewExport, totalsReport } from './report'
 import { capture, subject, type CompletedRun } from './capture'
 import {
   archive,
+  HistoryFormatError,
   changes,
   checkIndex,
   compareRuns,
@@ -341,7 +342,7 @@ async function work(task: () => Promise<void>) {
     await task()
   } catch (e) {
     notice(
-      e instanceof InputError
+      e instanceof InputError || e instanceof HistoryFormatError
         ? e.message
         : 'Unable to process this history. Check the file and available memory.',
       true

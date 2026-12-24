@@ -24,10 +24,17 @@ Choose **Mismatch** under **Investigate**, then **Inspect** student `0000025`. T
 | Does every active student have a valid enrolment? | **Business rules** checks each applicable record against a related export. |
 | Which records explain the difference? | **Investigate** shows source, expected and destination values. Export the exceptions for follow-up. |
 | Which problems came back after a fix? | **Run history** compares rehearsals, tracks changed evidence and records review decisions. |
+| Can another reviewer reproduce this result? | **Check rerun** compares an earlier JSON result with a fresh pair or lineage run. |
 
 **Try rules demo** compares identical student files. The records match, but one student lacks a valid enrolment. The rules panel shows the evidence separately from the row counts.
 
 ![Business rule results with a missing enrolment, a balance warning and matching campus totals](docs/images/rules.png)
+
+## Reproduce a result
+
+Save the project and **JSON results**, then retain the original exports and the same Row Muster release. Reopen the project, bind the same files and run the approved checks again. Choose **Check rerun** and select the earlier results file. Row Muster checks the input fingerprints, configuration, versions and reported outcomes. A reproduced exception still needs investigation.
+
+[Try the four-record example](docs/user-guide.md#check-a-rerun) · [File compatibility](docs/architecture.md#file-contracts) · [JSON Schema](public/row-muster-1.0.0.schema.json) · [Operating limits](docs/user-guide.md#operating-limits)
 
 ## Share a schema
 

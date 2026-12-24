@@ -192,6 +192,71 @@ An unresolved finding stays visible through gaps in verification. For example, *
 
 History includes business keys, selected failing values, input fingerprints and reviewer notes. Treat the file and comparison reports as sensitive. The checksum helps catch accidental changes. Anyone with the file can edit it and recalculate the checksum. Use your organisation’s approved controls for formal sign-off. Closing or reloading the tab discards unsaved history.
 
+## Check a rerun
+
+Use **Check rerun** to answer “Can I reproduce the result with the same inputs and settings?” Use **Run history** to investigate what changed after a correction or a new extract.
+
+### Try four records
+
+Save each block as a separate UTF-8 CSV. Keep the leading zeros and leave the files unchanged between runs.
+
+**source.csv**
+
+```csv
+id,amount
+001,1.00
+002,2.00
+003,3.00
+004,4.00
+```
+
+**destination.csv**
+
+```csv
+id,amount
+004,4.00
+002,2.01
+005,3.00
+001,1.00
+```
+
+1. In **Quick compare**, choose the files, mark `id` as the key and set `amount` to **Decimal** with tolerance `0`. Save the project.
+2. Approve and compare. Both sides have four rows. Two match, `002` differs by one cent, `003` is missing and `005` is unexpected. Download **JSON results** and confirm the download.
+3. Start a fresh session with the same Row Muster release. Choose **Open project**, select the saved project and bind both original files. Optionally select **Rescan selected files** under **Processing options**. Approve and compare again.
+4. Under **Reconciliation**, select **Check rerun** and choose the **earlier** JSON results. Expect **Run reproduced** alongside **Exceptions found**. This confirms that the exceptions were reproduced.
+5. Change the decimal tolerance to `0.01`, approve and compare again. Three records now match. Checking against the earlier file reports a configuration difference.
+
+![A reproduced comparison with two matches, one mismatch, one missing and one unexpected record](images/rerun.png)
+
+### Check an inventory pair or lineage plan
+
+Save the migration project after the mapping or plan appears in the inventory. Retain the JSON results, original table exports and any crosswalk, related or link files. Reopen the saved project and bind those files to their original roles. Run the same pair or select the same plan and **Reconcile lineage**. Choose **Check rerun** next to **JSON results**. Recreating a scope decision can change its timestamp and the comparison identity.
+
+| Message | What to check |
+| --- | --- |
+| Unsupported result format | Use a versioned results file. Older results, saved projects and histories cannot serve as a baseline. |
+| Checksum mismatch | Retrieve the original download from a trusted location. |
+| Application or engine version differs | Use the same archived release for both runs. |
+| Configuration or scope differs | Check the project, mapping, tolerance, rule order and decisions. |
+| Inputs differ | Check the file roles and original bytes. Row order, encoding and line endings affect fingerprints even when totals agree. |
+| Reported results differ | Retain both results and investigate the counts and rule outcomes before signing off. |
+
+The check leaves the current result and inventory status unchanged. It compares reported evidence and does not compare separately downloaded CSV files. Protect the originals independently. Anyone able to edit a file can also recalculate a checksum.
+
+## Operating limits
+
+| Area | Limit or supported scope |
+| --- | --- |
+| Environment | Desktop Chromium with WebAssembly and workers, served on localhost or HTTPS. Keep all static files together. |
+| Table exports | 1–256 columns per table. CSV requires a single UTF-8 header line of at most 64 KiB. A pair needs data on both sides. |
+| Parquet | Flat, supported scalar columns and at most 32 MiB of footer metadata. See [Parquet restrictions](#work-with-parquet-and-larger-exports). |
+| Projects and evidence | Quick project up to 1 MiB. Migration project, catalogue, portable schema, rehearsal history and JSON results up to 32 MiB each. Smaller files can still exhaust browser memory. |
+| Rules | Up to 50 per pair, up to 500 codes per code map. Decimal comparisons use up to 16 whole digits and two decimal places. |
+| Lineage | One anchor with one or more member tables for a split or merge. Review many-to-many or chained migrations separately. |
+| Processing | DuckDB has a 1,200 MB memory limit. The browser, worker and downloads need additional memory. Partitioning cannot split a single key group. |
+
+There is no guaranteed row capacity. The [measured workloads](architecture.md#release-benchmarks) include one million narrow rows per side on one Windows machine. In those trials the smallest comparison missed its three-second target. Test representative data on the intended machine. Confirm extract completeness, cut-off dates and approval of the mapping independently.
+
 ## Read and retain evidence
 
 Matched and mismatched records each consume a source and a destination row. Missing rows appear only on the source side. Unexpected rows and excess copies appear on the destination side. Unresolved rows need investigation, including conflicting copies, invalid input and ambiguous links. Intentional exclusions are counted separately. The totals should account for each export independently.

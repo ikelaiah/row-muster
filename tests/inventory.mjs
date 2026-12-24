@@ -83,6 +83,7 @@ try {
   assert.ok(!saved.includes('Family 2'))
   await set('project', 'bad.json', saved.replace('row-muster/2', 'row-muster/99'))
   await page.waitForSelector('#inventoryMessage.problem')
+  assert.match(await text('inventoryMessage'), /Unsupported project format/)
   assert.match(await first.innerText(), /Exceptions/)
   await set('project', 'school.json', saved)
   await expectText('inventoryMessage', 'Bind data files')

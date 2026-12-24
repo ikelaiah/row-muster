@@ -58,6 +58,7 @@ assert.notEqual(
 )
 const book = { series: 'School', runs: [a, b], decisions: [] }
 const encoded = await archive(book)
+await assert.rejects(readHistory(encoded.replace('row-muster-run/1', 'row-muster-run/2')), /Unsupported history format/)
 assert.deepEqual(await readHistory(encoded), book)
 await assert.rejects(readHistory(encoded.replace('School', 'Other')))
 await assert.rejects(readHistory(await archive({ ...book, runs: [a, a] })))

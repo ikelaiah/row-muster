@@ -25,6 +25,7 @@ import {
 import { linkCsv, csv, download, html, json, profileRows, rule } from './export'
 import { reviewExport } from './report'
 import { waitForJob } from './jobs'
+import { resultActions } from './result-actions'
 
 const get = (id: string) => document.getElementById(id)!
 const input = (id: string) => get(id) as HTMLInputElement
@@ -38,6 +39,7 @@ let references = new Map<number, File>()
 let walkFile: File | undefined
 let project: Project | undefined
 let result: Run | undefined
+const pairActions = resultActions('verifyPair', 'json')
 let active: AbortController | undefined
 let offset = 0
 let request = 0
@@ -152,6 +154,7 @@ function busy(on: boolean) {
 }
 function discard() {
   request++
+  pairActions(undefined)
   input('search').value = ''
   result?.close()
   result = undefined
@@ -396,6 +399,9 @@ input('project').onchange = async () => {
       screen(true)
       return
     }
+    if (parsed?.format !== 'row-muster/1')
+      throw new InputError('Unsupported project format. Choose a row-muster/1 quick project or row-muster/2 migration project.')
+    if (file.size > 2 ** 20) throw new InputError('Quick project exceeds 1 MiB.')
     const loaded = validate(parsed)
     if (linked) {
       inventory.commit(linked, project!)
@@ -528,9 +534,6 @@ select('filter').onchange = () => page()
 input('search').oninput = () => page()
 get('next').onclick = () => page(offset + limit)
 get('prev').onclick = () => page(offset - limit)
-get('json').onclick = async () => {
-  if ((await reviewExport('pair', 'JSON')) === 'full' && result) json('results.json', result.report)
-}
 get('rememberRun').onclick = () => openHistory(result)
 get('html').onclick = async () => {
   const choice = await reviewExport('pair', 'HTML')
@@ -653,6 +656,7 @@ async function start(synthetic: boolean) {
     job.signal.throwIfAborted()
     showProfiles(r.advanced, result.distributions, append)
     showRules(result, append)
+    pairActions(result.report)
     get('results').hidden = false
     if (linked) inventory.compared(linked, result.state)
     message(

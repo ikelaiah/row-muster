@@ -1,7 +1,8 @@
 import { openHistory } from './history-view'
 import { reviewExport, totalsReport } from './report'
 import { csvLine } from './project'
-import { download, json } from './export'
+import { download } from './export'
+import { resultActions } from './result-actions'
 import { limit, type Row } from './engine'
 import { evidenceColumns, type LineageRun } from './lineage'
 
@@ -97,12 +98,15 @@ async function csv(run: LineageRun) {
   download('lineage-evidence.csv', new Blob([...chunks, block], { type: 'text/csv;charset=utf-8' }))
 }
 
+const lineageActions = resultActions('verifyLineage', 'lineageJson')
+
 export function clearResults() {
+  lineageActions(undefined)
   get('rememberLineage').onclick = null
   get('lineageResults').hidden = true
   get('traceCaption').textContent = ''
   for (const id of ['traceRows', 'lineageLedger']) get(id).replaceChildren()
-  for (const id of ['tracePrev', 'traceNext', 'traceBack', 'lineageCsv', 'lineageJson', 'lineageHtml'])
+  for (const id of ['tracePrev', 'traceNext', 'traceBack', 'lineageCsv', 'lineageHtml'])
     get(id).onclick = null
   control('traceFilter').onchange = control('traceSearch').oninput = null
   control('traceSearch').value = ''
@@ -199,9 +203,7 @@ export function showLineage(run: LineageRun, alive: () => boolean, lock: (on: bo
   }
   get('tracePrev').onclick = () => page(offset - limit)
   get('traceNext').onclick = () => page(offset + limit)
-  get('lineageJson').onclick = async () => {
-    if ((await reviewExport('lineage', 'JSON')) === 'full' && alive()) json('lineage-results.json', r)
-  }
+  lineageActions(r)
   get('rememberLineage').onclick = () => openHistory(run)
   get('lineageHtml').onclick = async () => {
     const choice = await reviewExport('lineage', 'HTML')
