@@ -57,7 +57,7 @@ try {
     )
   }
   const split = await run('Exceptions')
-  assert.equal(split.version, '0.6.0')
+  assert.equal(split.version, '0.7.0')
   assert.deepEqual(
     split.ledger.map((r) => r.total),
     [4, 3, 3]
@@ -161,7 +161,7 @@ try {
   assert.equal((await run('Exceptions')).summary.failures, 2)
   assert.match(await text('traceRows'), /Totals differ/)
   await $('lineageTolerance').fill('0.01')
-  await pick('part1-mode', 'Link CSV')
+  await pick('part1-mode', 'Link file')
   const bindLinks = (rows) =>
     $('part1-links').setInputFiles(file('links.csv', 'anchor_1,anchor_2,member_1\n' + rows))
   const valid = 'B,001,P3\nA,001,P1\nB,001,P2'
@@ -186,11 +186,11 @@ try {
   ])
     assert.ok(csv.includes(reason), reason)
   assert.equal(csv.trim().split('\n').length, 15)
-  await pick('part1-mode', 'Columns + CSV')
+  await pick('part1-mode', 'Columns + file')
   await bindLinks('B,001,P3\nB,001,P1\nA,001,P2')
   const swapped = await run('Exceptions')
   assert.equal(swapped.audit.invalid, 2)
-  assert.match(await text('traceRows'), /Parent differs from link CSV/)
+  assert.match(await text('traceRows'), /Parent differs from link file/)
   await bindLinks(valid)
   assert.equal((await run('Matched')).summary.verified, 5)
   await pick('part0-key0', 'total')

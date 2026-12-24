@@ -269,7 +269,7 @@ export function args(p: Project, f: Field): string[] {
     check(second.length && third.length, 'Enter a comparison value and replacement.')
   return values
 }
-export const version = '0.6.0'
+export const version = '0.7.0'
 export const mapped = (p: Project) => p.fields.flatMap((f, i) => (f.target < 0 ? [] : [i]))
 
 export const businessKinds = [
@@ -305,12 +305,12 @@ export const settingLabels: Record<BusinessKind, Record<string, string>> = {
   'Numeric range': { min: 'Minimum', max: 'Maximum' },
   'Date order': { other: 'End date (ISO)' },
   'Reference exists': {
-    reference: 'Related CSV key header',
+    reference: 'Related key column',
     filter: 'Optional filter header',
     value: 'Filter value'
   },
   Cardinality: {
-    reference: 'Related CSV key header',
+    reference: 'Related key column',
     filter: 'Optional filter header',
     value: 'Filter value',
     min: 'Minimum links',
@@ -401,7 +401,7 @@ function validateRule(p: Project, r: BusinessRule) {
   if (needsFile(r.kind))
     check(
       s.reference.trim() && !!s.filter === !!s.value,
-      'Specify a related CSV key header. Optional filters require both header and value.'
+      'Specify a related key column. Optional filters require both header and value.'
     )
   if (r.kind === 'Cardinality')
     check(

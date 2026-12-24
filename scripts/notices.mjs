@@ -3,7 +3,7 @@ import { copyFile, readFile, writeFile } from 'node:fs/promises'
 // The DuckDB-Wasm npm tarball omits the licence shared by DuckDB-Wasm
 // v1.32.0 and its embedded DuckDB v1.4.3. Keep it with the source.
 const notices = [
-  ['DuckDB-Wasm 1.32.0 and DuckDB 1.4.3', 'docs/duckdb-license.txt'],
+  ['DuckDB-Wasm 1.32.0, DuckDB 1.4.3 and its Parquet extension', 'docs/duckdb-license.txt'],
   ['Apache Arrow', 'node_modules/apache-arrow/NOTICE.txt', 'node_modules/apache-arrow/LICENSE.txt'],
   ['FlatBuffers', 'node_modules/flatbuffers/LICENSE'],
   ['json-bignum', 'node_modules/json-bignum/LICENSE'],

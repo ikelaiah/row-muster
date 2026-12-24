@@ -15,7 +15,7 @@
     <header>
       <div>
         <img src="/mark.svg" alt="" width="30" /><strong>Row Muster</strong
-        ><span>Account for every row.</span><small>Local session &nbsp; · &nbsp; v0.6.0</small>
+        ><span>Account for every row.</span><small>Local session &nbsp; · &nbsp; v0.7.0</small>
       </div>
     </header>
     <main>
@@ -126,8 +126,8 @@
             </select>
             <button id="catalogue">Import catalogue</button
             ><input id="catalogueFile" type="file" accept=".csv,.json" hidden />
-            <button id="exports">Add CSV exports</button
-            ><input id="exportsFile" type="file" multiple accept=".csv" hidden />
+            <button id="exports">Add exports</button
+            ><input id="exportsFile" type="file" multiple accept=".csv,.parquet,.pq" hidden />
           </div>
           <details>
             <summary>Import formats and project storage</summary>
@@ -138,9 +138,9 @@
               are ignored.
             </p>
             <p>
-              Import catalogues first. Add CSV exports uses filenames as table names, including any
+              Import catalogues first. Add exports uses CSV or Parquet filenames as table names, including any
               schema prefix. Use Details to bind a differently named file. Projects save metadata, views,
-              decisions and mappings. Rebind CSV files and rerun comparisons each session.
+              decisions and mappings. Rebind files and rerun comparisons each session.
             </p>
             <button id="template">Download sample catalogue</button>
           </details>
@@ -226,7 +226,7 @@
             </div>
             <p>
               Choose unique record keys in order. Each member points to one anchor. Use the same exact
-              value across a group, reconcile its amounts, or both. Choose Columns + CSV to check
+              value across a group, reconcile its amounts, or both. Choose Columns + file to check
               recorded parent keys against independent links. Links alone leave verification incomplete.
             </p>
             <div id="lineageFields"></div>
@@ -254,7 +254,7 @@
           </div>
           <p>
             Every physical row is counted once. A failed group affects each participating record. Link
-            CSV entries are separate. Evidence CSV includes all keys and checked values.
+            file entries are separate. Evidence CSV includes all keys and checked values.
           </p>
           <div class="scroll" tabindex="0" role="region" aria-label="Lineage accounting">
             <table>
@@ -356,7 +356,7 @@
             <tbody id="columns"></tbody>
           </table>
         </div>
-        <label>Bind CSV export <input id="bind" type="file" accept=".csv" /></label>
+        <label>Bind CSV or Parquet export <input id="bind" type="file" accept=".csv,.parquet,.pq" /></label>
         <p id="binding" role="status"></p>
         <div class="bar">
           <button id="unbind">Unbind export</button
@@ -367,7 +367,7 @@
       </dialog>
       <div id="comparison">
         <p id="projectName">
-          Compare two UTF-8 CSV exports locally. Files and findings stay in this tab until you export
+          Compare CSV or Parquet exports locally. Files and findings stay in this tab until you export
           them.
         </p>
         <div id="linked" hidden>
@@ -389,18 +389,19 @@
             </div>
             <div class="grid">
               <label
-                >Source CSV<input id="source" type="file" accept=".csv,text/csv" /><span id="sname"
+                >Source CSV or Parquet<input id="source" type="file" accept=".csv,text/csv,.parquet,.pq" /><span id="sname"
                   >Original records</span
                 ></label
               >
               <label
-                >Destination CSV<input id="target" type="file" accept=".csv,text/csv" /><span id="tname"
+                >Destination CSV or Parquet<input id="target" type="file" accept=".csv,text/csv,.parquet,.pq" /><span id="tname"
                   >Migrated records</span
                 ></label
               >
             </div>
             <p>
-              Use comma-separated files with unique, single-line headers. Blank lines are ignored. The
+              Use UTF-8 CSV or flat Parquet with unique, single-line column names. Keep identifiers
+              with leading zeros as text. CSV blank lines are ignored. The
               Wattle District Schools demo uses 10,000 fictional records per file.
             </p>
           </section>
@@ -485,10 +486,10 @@
               >
               <div id="walkSetup" hidden>
                 <p>
-                  Use one CSV row per unique source and destination key pair. Select the corresponding
+                  Use one row per unique source and destination key pair. Select the corresponding
                   columns for each key component. Projects retain column choices only.
                 </p>
-                <label>Crosswalk CSV<input id="walkFile" type="file" accept=".csv" /></label>
+                <label>Crosswalk CSV or Parquet<input id="walkFile" type="file" accept=".csv,.parquet,.pq" /></label>
                 <span id="walkNote" role="status"></span>
                 <button id="sampleWalk" hidden>Download demo crosswalk</button>
                 <div class="scroll">
@@ -496,8 +497,8 @@
                     <thead>
                       <tr>
                         <th>Source key</th>
-                        <th>From CSV</th>
-                        <th>To CSV</th>
+                        <th>From crosswalk</th>
+                        <th>To crosswalk</th>
                         <th>Destination key</th>
                       </tr>
                     </thead>
@@ -538,6 +539,30 @@
               </p>
               <div id="rules"></div>
             </div>
+            <details id="processing">
+              <summary>Processing options</summary>
+              <div class="bar actions">
+                <label>Working storage
+                  <select id="storageMode">
+                    <option value="auto">Automatic</option>
+                    <option value="staged">Keep mapped rows in memory</option>
+                    <option value="rescan">Rescan selected files</option>
+                  </select>
+                </label>
+                <label>Target rows per partition
+                  <select id="partitionSize">
+                    <option value="0">Automatic by mapping width</option>
+                    <option value="25000">25,000</option>
+                    <option value="125000">125,000</option>
+                    <option value="250000">250,000</option>
+                  </select>
+                </label>
+              </div>
+              <p id="processingPlan" role="status"></p>
+              <p>Rescanning trades repeated reads for less staging memory. Keep files available and
+                unchanged. Smaller partitions reduce join size. Duplicate keys always stay together.
+                Row Muster keeps its working data in this session. Settings reset when you reload.</p>
+            </details>
             <label
               ><input id="approve" type="checkbox" /> I approve these business rules, mappings, ignored
               fields and exclusions for this comparison.</label
@@ -636,7 +661,7 @@
                 <table>
                   <thead>
                     <tr>
-                      <th>CSV record</th>
+                      <th>Link record</th>
                       <th>Source key</th>
                       <th>Destination key</th>
                       <th>Problem</th>
@@ -658,6 +683,7 @@
               <button id="html">HTML report</button><button id="json">JSON results</button
               ><button id="csv">Exceptions CSV</button>
             </div>
+            <p id="processingSummary"></p>
             <p>
               Reports include project rules and input fingerprints. The CSV contains keys and record
               values from all exception groups, regardless of filters.

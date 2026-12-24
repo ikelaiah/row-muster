@@ -26,9 +26,8 @@ function rawColumns(p: Project, src: boolean) {
 }
 
 // All identifiers are positional. User data enters through prepared statements.
-export function stage(p: Project, side: Side, preview = false) {
+export function stage(p: Project, side: Side, input: string, preview = false, rescan = false) {
   const src = side === 'src'
-  const cols = p.headers[src ? 0 : 1].map((_, i) => "'c" + i + "':'VARCHAR'")
   const selects = ['ordinal']
   if (!preview) selects.push(...rawColumns(p, src))
   const joins: string[] = []
@@ -78,13 +77,8 @@ export function stage(p: Project, side: Side, preview = false) {
     }
     selects.push(expr + ' as v' + i)
   }
-  const nulls =
-    p.empty === 'text'
-      ? 'force_not_null=[' + cols.map((_, i) => "'c" + i + "'").join(',') + ']'
-      : 'allow_quoted_nulls=' + (p.empty === 'null')
-  return `create temp table ${side}${p.crosswalk ? '_base' : ''} as select ${selects.join(',')} from
-    (select row_number() over () as ordinal,* from read_csv('${side}.csv',header=true,auto_detect=false,columns={${cols.join(',')}},
-      delim=',',quote='"',escape='"',strict_mode=true,ignore_errors=false,${nulls}) ${preview ? 'limit 5' : ''}) raw ${joins.join(' ')}`
+  return `create temp ${rescan ? 'view' : 'table'} ${side}${p.crosswalk ? '_base' : ''} as select ${selects.join(',')} from
+    (select row_number() over () as ordinal,* from ${input} ${preview ? 'limit 5' : ''}) raw ${joins.join(' ')}`
 }
 
 export function invalid(p: Project, i: number) {

@@ -1,6 +1,6 @@
 # Row Muster
 
-**Account for every row.** Compare CSV exports before and after a migration, investigate differences and check whether the migrated data still meets your business rules.
+**Account for every row.** Compare CSV and Parquet exports before and after a migration, investigate differences and check whether the migrated data still meets your business rules.
 
 [Open Row Muster](https://ikelaiah.github.io/row-muster/) · [Latest public release](https://github.com/ikelaiah/row-muster/releases/latest) · [User guide](docs/user-guide.md) · [Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md)
 
@@ -44,6 +44,12 @@ Choose **Run history → Try four rehearsals**. The first two runs each have fou
 
 [Record and compare your own rehearsals](docs/user-guide.md#compare-rehearsals)
 
+## Compare larger exports
+
+Choose CSV, flat Parquet or one of each. Expand **Processing options** to see the input size and working storage. Keep projected rows in memory for repeated checks or rescan the selected files to reduce staging memory. Each partition keeps all copies of a business key together. The report shows the largest key group and the largest partition so you can see when repeated keys affected the workload.
+
+[Supported types and processing controls](docs/user-guide.md#work-with-parquet-and-larger-exports) · [Measured storage trade-offs](docs/architecture.md#storage-benchmark)
+
 ## Run a local copy
 
 Download the static ZIP from [Releases](https://github.com/ikelaiah/row-muster/releases), extract it and serve the directory containing `index.html`. For example, with Python 3 installed, run the following command from that directory.
@@ -52,19 +58,19 @@ Download the static ZIP from [Releases](https://github.com/ikelaiah/row-muster/r
 python -m http.server 8080 --bind 127.0.0.1
 ```
 
-Open [localhost:8080](http://localhost:8080/) in a current desktop Chromium browser. Use localhost or HTTPS so workers and file fingerprints work. All application assets, including DuckDB-Wasm, are in the ZIP.
+Open [localhost:8080](http://localhost:8080/) in a current desktop Chromium browser. Use localhost or HTTPS so workers and file fingerprints work. All application assets, including DuckDB-Wasm and its Parquet extension, are in the ZIP. Keep the extracted subdirectories intact.
 
 ## Data handling and limits
 
 Row Muster runs in your browser. It reads selected files locally and has no application server, account system or analytics. The hosted site downloads application assets from GitHub Pages. For sensitive work, use a reviewed local build in an approved environment.
 
-Save your project before closing the tab. Project files keep definitions and settings. Rebind CSV files when reopening them. Reports can reveal schema names, business rules and fingerprints. Exception CSVs include record values. Save rehearsal history separately and protect it as sensitive data. History and change reports contain finding evidence and reviewer notes.
+Save your project before closing the tab. Project files keep definitions and settings. Rebind the exports when reopening them. Reports can reveal schema names, business rules and fingerprints. Exception CSVs include record values. Save rehearsal history separately and protect it as sensitive data. History and change reports contain finding evidence and reviewer notes.
 
-Quick compare checks one table pair. Lineage plans check one-to-many splits and many-to-one merges using explicit keys, link limits and selected values. Many-to-many flows and chained transformations require separate verification. Large exports must fit in browser memory. A successful comparison covers only the supplied data, configured mappings and checks.
+Quick compare checks one table pair. Lineage plans check one-to-many splits and many-to-one merges using explicit keys, link limits and selected values. Many-to-many flows and chained transformations require separate verification. Working data and results must fit in browser memory. A successful comparison covers only the supplied data, configured mappings and checks.
 
 ## Build from source
 
-Use Node.js 24 and npm.
+Use Node.js 24 and npm. The first build downloads a version-pinned DuckDB extension and checks its SHA-256 digest. See [Build and deployment](docs/architecture.md#build-and-deployment) for offline preparation.
 
 ```sh
 git clone https://github.com/ikelaiah/row-muster.git

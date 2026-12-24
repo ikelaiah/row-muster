@@ -24,7 +24,8 @@ import {
   type Side,
   type Table
 } from './inventory'
-import { check, defaults, headers, InputError, validate, type Project, type Pair } from './project'
+import { check, defaults, InputError, validate, type Project, type Pair } from './project'
+import { exportHeaders, format } from './data'
 import { tableCandidates } from './mapping'
 import { demo } from './demo'
 import { download, json } from './export'
@@ -173,7 +174,7 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
       const caption = document.createElement('span')
       caption.textContent =
         t.side +
-        (files.has(ref(t)) ? ' · CSV bound' : ' · No export') +
+        (files.has(ref(t)) ? ' · ' + format(files.get(ref(t))!) + ' bound' : ' · No export') +
         (warnings.has(t) ? ' · Check references' : '')
       title.append(t.name, caption)
       const actions = document.createElement('div')
@@ -215,7 +216,7 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
       ? ''
       : model.tables.length
         ? 'No tables match the current filters.'
-        : 'Import source and destination metadata, add CSV exports or try the school inventory.'
+        : 'Import metadata, add CSV or Parquet exports or try the school inventory.'
     input('backPage').disabled = !page
     input('forwardPage').disabled = start + perPage >= filtered.length
     input('register').disabled = !model.tables.length
@@ -338,7 +339,7 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
         !confirm(
           'Remove ' +
             t.name +
-            ' and its decisions and mapping from this project? The CSV file is unaffected.'
+            ' and its decisions and mapping from this project? The original file is unaffected.'
         )
       )
         return
@@ -376,7 +377,10 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
       if (!file) return
       input('bind').disabled = true
       try {
-        check(same(await headers(file), names(t)), 'Headers must match all columns in catalogue order.')
+        check(
+          same(await exportHeaders(file), names(t)),
+          'Headers must match all columns in catalogue order.'
+        )
         if (!meta.open || !model.tables.includes(t)) return
         bind(ref(t), file)
         showBinding()

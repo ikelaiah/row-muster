@@ -39,7 +39,7 @@ function html(run: LineageRun) {
  <h2>Record accounting</h2><table><thead>${cells(accounting, 'th')}</thead><tbody>${ledgerRows(run)
    .map((row) => cells(row))
    .join('')}</tbody></table>
- <p>${r.audit.invalid} invalid entries in ${r.audit.links} link CSV rows. Link evidence is counted separately from exported records. Only selected fields and groups are checked.</p>
+ <p>${r.audit.invalid} invalid entries in ${r.audit.links} link rows. Link evidence is counted separately from exported records. Only selected fields and groups are checked.</p>
  <h2>Checks, counts and input fingerprints</h2><pre>${safe(JSON.stringify(r, null, 2))}</pre></html>`
   download('lineage.html', new Blob([body], { type: 'text/html' }))
 }
@@ -104,7 +104,7 @@ export function showLineage(run: LineageRun, alive: () => boolean, lock: (on: bo
     new Option('All records and links', ''),
     new Option('Exceptions', 'Exceptions'),
     ...[...statuses].map((s) => new Option(s, s)),
-    ...(r.audit.links ? [new Option('Link CSV entries', 'Links')] : [])
+    ...(r.audit.links ? [new Option('Link file entries', 'Links')] : [])
   )
   filter.value = r.state === 'Exceptions' ? 'Exceptions' : ''
   let request = 0,
@@ -140,7 +140,7 @@ export function showLineage(run: LineageRun, alive: () => boolean, lock: (on: bo
       for (const row of shown) {
         const t = r.ledger[Number(row.part)]
         const item = add('traceRows', [
-          (row.link ? 'Link CSV' : t.side) + ' · ' + t.table + ' · ' + row.ordinal,
+          (row.link ? 'Link file' : t.side) + ' · ' + t.table + ' · ' + row.ordinal,
           row.rid,
           row.parent,
           row.status + (row.reason ? ' · ' + row.reason : ''),

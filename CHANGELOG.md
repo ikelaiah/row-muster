@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.0](https://github.com/ikelaiah/row-muster/releases/tag/v0.7.0) · Larger exports
+
+- Compare flat Parquet and CSV files in any combination. Use Parquet in the inventory, crosswalks, related files and lineage checks.
+- Choose automatic storage, stage mapped rows in memory or rescan files. Adjust the partition target for pair reconciliation and inspect key skew and sampled DuckDB memory in results.
+- Reproduce the million-row storage comparison with `npm run benchmark:storage`. The static build includes a checksum-pinned Parquet reader.
+
+Open the [live app](https://ikelaiah.github.io/row-muster/) or extract **row-muster-0.7.0-static.zip** and serve the complete folder on localhost or HTTPS. The release includes a SHA-256 checksum. See the [guide to larger exports](https://github.com/ikelaiah/row-muster/blob/v0.7.0/docs/user-guide.md#work-with-parquet-and-larger-exports) for supported Parquet types and processing options.
+
+Existing projects remain readable. Rebind files each session. Profiles, business rules, lineage checks and large result sets can still exhaust browser memory.
+
 ## [0.6.0](https://github.com/ikelaiah/row-muster/releases/tag/v0.6.0) · Rehearsal history
 
 - Record completed comparisons and lineage plans in a separate local history. Compare any earlier baseline with the selected rehearsal.

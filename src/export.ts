@@ -114,7 +114,7 @@ export function html(r: Run['report']) {
         : ''
     }
     <h2>Reproduction details</h2><p>Source and destination first, followed by any crosswalk and related files. Related input numbers start at 1 for the source. Each fingerprint hashes the concatenated binary SHA-256 digests of consecutive 4 MiB blocks.</p>
-    <pre>${escape(JSON.stringify({ inputs: r.inputs, project: p, inventory: r.inventory }, null, 2))}</pre></html>`
+    <pre>${escape(JSON.stringify({ inputs: r.inputs, processing: r.processing, project: p, inventory: r.inventory }, null, 2))}</pre></html>`
   download('row-muster.html', new Blob([body], { type: 'text/html' }))
 }
 

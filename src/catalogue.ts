@@ -1,4 +1,5 @@
-import { check, headers, csvLine } from './project'
+import { check, csvLine } from './project'
+import { inspectExport } from './data'
 import {
   current,
   empty,
@@ -98,8 +99,10 @@ export async function exportsByName(side: Side, files: File[], tables: Table[]) 
   const bindings = new Map<string, File>()
   const existing = new Map(tables.map((t) => [ref(t), t]))
   for (const file of files) {
-    const columns = await headers(file)
-    const t = fromHeaders(side, file.name.replace(/\.csv$/i, ''), columns)
+    const { names: columns, rows, types } = await inspectExport(file)
+    const t = fromHeaders(side, file.name.replace(/\.(csv|parquet|pq)$/i, ''), columns)
+    if (rows !== undefined) t.rows = rows
+    if (types) t.columns.forEach((c, i) => (c.type = types[i]))
     const id = ref(t)
     const old = existing.get(id)
     check(!bindings.has(id), 'Duplicate export name in selection.')

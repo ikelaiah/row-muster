@@ -7,12 +7,11 @@ export const unsafeLink = 'Ambiguous translation'
 
 // Check the complete relation before using any link. Neither repeated pairs nor
 // missing endpoints may multiply a data row or be rescued by equal raw IDs.
-export async function checkCrosswalk(con: AsyncDuckDBConnection, p: Project) {
+export async function checkCrosswalk(con: AsyncDuckDBConnection, p: Project, input: string) {
   const w = p.crosswalk!
   const k = keys(p)
   const a = k.map((i) => 'a' + i),
     b = k.map((i) => 'b' + i)
-  const columns = w.headers.map((_, i) => "'c" + i + "':'VARCHAR'")
   const aliases = [...w.source, ...w.target].map((j, n) => 'c' + j + ' as ' + [...a, ...b][n])
   const blanks = [...a, ...b].map((x) => '(' + x + ' is null or trim(' + x + ")='')").join(' or ')
   const group = (
@@ -22,8 +21,7 @@ export async function checkCrosswalk(con: AsyncDuckDBConnection, p: Project) {
     count(*) as copies, bool_and(omitted) as outside_scope from ${side}_base group by ${k.map((i) => 'r' + i).join(',')})`
   await con.query(`create temp table links as
    with raw as (select row_number() over () as ordinal,${aliases.join(',')}
-     from read_csv('crosswalk.csv',header=true,auto_detect=false,columns={${columns.join(',')}},
-       delim=',',quote='"',escape='"',strict_mode=true,ignore_errors=false)),
+     from ${input}),
    freq as (select *,
      count(*) over(partition by ${a.join(',')}) as forward_count,
      count(*) over(partition by ${b.join(',')}) as reverse_count,

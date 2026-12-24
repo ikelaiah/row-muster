@@ -2,15 +2,14 @@ import { evaluate, failures, rawTable, ruleEvidence, type Reference } from './ru
 import { analyse } from './profiling'
 import { needsFile } from './project'
 import type { Decision } from './inventory'
-import * as duckdb from '@duckdb/duckdb-wasm'
-import wasm from '@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm?url'
-import workerUrl from '@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js?url'
+import type * as duckdb from '@duckdb/duckdb-wasm'
+import { bindExport, database, openDatabase, format, parquetRows } from './data'
+import { storagePlan, partitionPlan, type ProcessingOptions } from './processing'
 import {
   args,
   complex,
   sourceName,
   codes,
-  headers,
   InputError,
   mapped,
   validate,
@@ -91,20 +90,34 @@ export async function fingerprint(file: File, signal: AbortSignal) {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', digests))
   return {
     bytes: file.size,
+    format: format(file),
     sha256Of4MiBBlockDigests: Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('')
   }
 }
 
-// Retain raw records for inspection, but release matched intermediate values after each batch.
-async function compare(con: Connection, p: Project, rows: number, progress: (s: string) => void) {
-  const targetBatchSize = 125_000
-  const batches = Math.ceil(rows / targetBatchSize)
+// Sample DuckDB allocations at phase boundaries. This excludes transient peaks and browser overhead.
+async function memoryBytes(con: Connection) {
+  return Number((await con.query('select sum(memory_usage_bytes) as n from duckdb_memory()')).get(0)!.n)
+}
+
+export function processingPlan(files: readonly [File, File], p: Project, mode: string) {
+  const bytes = files[0].size + files[1].size
+  const width = mapped(p).length
+  const parquetCells = (parquetRows(files[0]) + parquetRows(files[1])) * width
+  return { bytes, width, storage: storagePlan(mode, bytes, parquetCells) }
+}
+
+// Only exceptional or excluded groups outlive their partition.
+async function compare(con: Connection, p: Project, batches: number, progress: (s: string) => void) {
+  let sampledBytes = await memoryBytes(con)
   for (let batch = 0; batch < batches; batch++) {
-    progress(`Reconciling key groups · ${batch + 1} of ${batches}`)
+    progress(`Reconciling key partition · ${batch + 1} of ${batches}`)
     await con.query(ledger(p, batch, batches))
+    sampledBytes = Math.max(sampledBytes, await memoryBytes(con))
     const write = (name: string) => (batch ? 'insert into ' + name : 'create temp table ' + name + ' as')
     await con.query(`${write('tally')} select status,sum(sc)::double as s,sum(tc)::double as t,
       sum(ec)::double as e,count(*) filter(sc+ec>1) as sd,count(*) filter(tc>1) as td,
+      max(greatest(sc+ec,tc)) as biggest, ${batch} as bucket,
       count(*) filter(${exceptional}) as problems from part group by status`)
     await con.query(`${write('ledger')} select * from part where ${exceptional} or ec>0`)
     await con.query('drop table part')
@@ -146,11 +159,21 @@ async function compare(con: Connection, p: Project, rows: number, progress: (s: 
       counts.unresolvedTarget += t
     }
   }
-  return counts
+  const [sizes] = await query(
+    con,
+    `select max(biggest) as largest,max(peak) as busiest from
+      (select max(biggest) as biggest,greatest(sum(s+e),sum(t)) as peak from tally group by bucket)`
+  )
+  return {
+    counts,
+    largestKey: Number(sizes.largest),
+    largestPartition: Number(sizes.busiest),
+    sampledBytes: Math.max(sampledBytes, await memoryBytes(con))
+  }
 }
 
 export function accounting(
-  c: Awaited<ReturnType<typeof compare>>,
+  c: Awaited<ReturnType<typeof compare>>['counts'],
   s: number,
   t: number
 ): (string | number)[][] {
@@ -254,18 +277,9 @@ function investigator(con: Connection, p: Project) {
   }
 }
 
-export function database() {
-  return new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), new Worker(workerUrl))
-}
-
-export async function connect(db: duckdb.AsyncDuckDB, p?: Project) {
-  await db.instantiate(wasm)
-  await db.open({ path: ':memory:', query: { castBigIntToDouble: true } })
-  const con = await db.connect()
-  await con.query(
-    "set memory_limit='1200MB'; set temp_directory=''; set autoinstall_known_extensions=false; set autoload_known_extensions=false"
-  )
-  if (p) await parameters(con, p)
+async function connect(db: duckdb.AsyncDuckDB, p: Project) {
+  const con = await openDatabase(db)
+  await parameters(con, p)
   return con
 }
 export async function preview(file: File, project: Project) {
@@ -276,8 +290,7 @@ export async function preview(file: File, project: Project) {
   const db = database()
   try {
     const con = await connect(db, p)
-    await db.registerFileHandle('src.csv', file, duckdb.DuckDBDataProtocol.BROWSER_FILEREADER, true)
-    await con.query(stage(p, 'src', true))
+    await stageExport(db, con, p, file, 'src', true)
     const fields = mapped(p).map((i) => invalid(p, i) + ' as invalid' + i)
     return (await con.query('select *, ' + fields.join(',') + ' from src order by ordinal'))
       .toArray()
@@ -286,18 +299,28 @@ export async function preview(file: File, project: Project) {
     await db.terminate()
   }
 }
-async function stageExport(db: duckdb.AsyncDuckDB, con: Connection, p: Project, file: File, side: Side) {
-  if (JSON.stringify(await headers(file)) !== JSON.stringify(p.headers[side === 'src' ? 0 : 1]))
+async function stageExport(
+  db: duckdb.AsyncDuckDB,
+  con: Connection,
+  p: Project,
+  file: File,
+  side: Side,
+  preview = false,
+  rescan = false
+) {
+  const input = await bindExport(db, con, side, file, p.empty)
+  if (JSON.stringify(input.names) !== JSON.stringify(p.headers[side === 'src' ? 0 : 1]))
     throw new InputError('The export headers differ from the project. Check column names and order.')
-  await db.registerFileHandle(side + '.csv', file, duckdb.DuckDBDataProtocol.BROWSER_FILEREADER, true)
-  await con.query(stage(p, side))
+  await con.query(stage(p, side, input.sql, preview, rescan))
+  return input
 }
 
 export async function profileOnly(
   files: Pair<File>,
   project: Project,
   signal: AbortSignal,
-  progress: (s: string) => void
+  progress: (s: string) => void,
+  mode = 'auto'
 ) {
   const p = structuredClone(project)
   delete p.crosswalk
@@ -312,8 +335,9 @@ export async function profileOnly(
   signal.addEventListener('abort', stop, { once: true })
   try {
     const con = await connect(db, p)
-    await stageExport(db, con, p, files[0], 'src')
-    await stageExport(db, con, p, files[1], 'dst')
+    const rescan = processingPlan(files, p, mode).storage === 'rescan'
+    await stageExport(db, con, p, files[0], 'src', false, rescan)
+    await stageExport(db, con, p, files[1], 'dst', false, rescan)
     const duplicates = []
     if (keys(p).length) {
       const ids = keys(p)
@@ -345,14 +369,16 @@ export async function reconcile(
   signal: AbortSignal,
   progress: (s: string) => void,
   crosswalk?: File,
-  related: ReadonlyMap<number, File> = new Map()
+  related: ReadonlyMap<number, File> = new Map(),
+  options: ProcessingOptions = { mode: 'auto', target: 0 }
 ) {
   const p = validate(structuredClone(project))
-  if (
-    p.crosswalk &&
-    (!crosswalk || JSON.stringify(await headers(crosswalk)) !== JSON.stringify(p.crosswalk.headers))
-  )
-    throw new InputError('Bind the crosswalk CSV with the saved columns in their original order.')
+  const plan = processingPlan(files, p, options.mode)
+  const start = performance.now()
+  if (p.crosswalk && !crosswalk)
+    throw new InputError(
+      'Bind the crosswalk CSV or Parquet file with the saved columns in their original order.'
+    )
   signal.throwIfAborted()
   if (!crypto.subtle) throw new InputError('Use localhost or HTTPS for file fingerprinting.')
   const db = database()
@@ -371,9 +397,12 @@ export async function reconcile(
     for (const [index, side] of (['src', 'dst'] as const).entries()) {
       const file = files[index]
       progress(index ? 'Reading destination' : 'Reading source')
-      inputs.push(await fingerprint(file, signal))
-      await stageExport(db, con, p, file, side)
+      const stamp = await fingerprint(file, signal)
+      const input = await stageExport(db, con, p, file, side, false, plan.storage === 'rescan')
+      inputs.push({ ...stamp, types: input.types })
       profiles.push((await con.query(profile(p, side))).get(0)!.toJSON())
+      if (input.rows !== undefined && input.rows !== Number(profiles[index].total))
+        throw new InputError('Parquet row count differs from its footer. Results withheld.')
     }
     const [s, t] = profiles.map((row) => Number(row.total))
     if (!s || !t)
@@ -382,33 +411,24 @@ export async function reconcile(
     if (p.crosswalk && crosswalk) {
       progress('Validating identifier crosswalk')
       inputs.push(await fingerprint(crosswalk, signal))
-      await db.registerFileHandle(
-        'crosswalk.csv',
-        crosswalk,
-        duckdb.DuckDBDataProtocol.BROWSER_FILEREADER,
-        true
-      )
-      translation = await checkCrosswalk(con, p)
+      const input = await bindExport(db, con, 'crosswalk', crosswalk, 'null')
+      if (JSON.stringify(input.names) !== JSON.stringify(p.crosswalk.headers))
+        throw new InputError('Check the crosswalk CSV or Parquet columns and their order.')
+      translation = await checkCrosswalk(con, p, input.sql)
     }
     const { advanced, distributions } = await analyse(con, p, progress)
     const refs = new Map<number, Reference>()
     for (const [i, r] of (p.rules ?? []).entries()) {
       const file = related.get(i)
       if (!needsFile(r.kind) || !file) continue
-      const names = await headers(file)
+      const { names, sql } = await bindExport(db, con, 'reference' + i, file, 'null')
       if (
         !names.includes(r.settings.reference) ||
         (r.settings.filter && !names.includes(r.settings.filter))
       )
-        throw new InputError('Check related CSV headers for business rule ' + (i + 1) + '.')
-      await db.registerFileHandle(
-        'reference' + i + '.csv',
-        file,
-        duckdb.DuckDBDataProtocol.BROWSER_FILEREADER,
-        true
-      )
+        throw new InputError('Check related file headers for business rule ' + (i + 1) + '.')
       inputs.push(await fingerprint(file, signal))
-      refs.set(i, { headers: names, input: inputs.length })
+      refs.set(i, { headers: names, input: inputs.length, sql })
     }
     const checks = await evaluate(con, p, refs, progress)
     const samples = checks.length
@@ -418,7 +438,14 @@ export async function reconcile(
         )
       : []
     progress('Reconciling records')
-    const counts = await compare(con, p, Math.max(s, t), progress)
+    const partition = partitionPlan(Math.max(s, t), plan.width, options.target, plan.storage)
+    const { counts, ...metrics } = await compare(con, p, partition.partitions, progress)
+    const processing = {
+      ...plan,
+      ...partition,
+      ...metrics,
+      elapsedMs: Math.round(performance.now() - start)
+    }
     const shared = counts.matched + counts.mismatch
     if (
       shared + counts.missing + counts.unresolvedSource + counts.excluded !== s ||
@@ -448,6 +475,7 @@ export async function reconcile(
       time: new Date().toISOString(),
       inputs,
       project: p,
+      processing,
       profiles,
       counts,
       ledger: accounting(counts, s, t),

@@ -10,16 +10,28 @@ Select **Run school demo**. The two exports each contain 10,000 synthetic record
 
 ## Compare your first pair
 
-1. Under **Quick compare**, choose source and destination CSVs. Use comma-separated UTF-8 files with one header line, unique nonblank names and up to 256 columns. Both exports need data for a comparison. Preserve leading zeros when exporting identifiers.
+1. Under **Quick compare**, choose two CSV or Parquet exports. You can mix formats. Use unique nonblank names and up to 256 columns. CSVs need comma-separated UTF-8 data and one header line. Both exports need data for a comparison. Preserve leading zeros when exporting identifiers.
 2. Review the exact-name defaults and **Mapping suggestions**. Assign each destination column at most once. Use **Reuse source** to derive another output. Check every ignored column.
 3. Select a stable, required text key. Tick several fields for a composite key such as campus and student number. Whitespace-only keys are invalid. Keep identifiers as text.
 4. Choose transformations and select **Preview transformations**. This shows up to five source records before key translation. For a source date of `04/05/2012`, choose `DD/MM/YYYY` if the expected destination is `2012-05-04`. For a code map, enter one pair per line, such as `A=Active`. Decimal amounts support 16 whole digits and two decimal places. A tolerance of `0.01` accepts exactly one cent of difference.
 5. Review **Empty fields**. By default an unquoted blank is null and `""` is empty text. Only mark optional fields nullable. For a documented exclusion, choose one raw source column, enter an exact value and record the reason.
 6. Optionally configure a crosswalk, profiling or business rules below. Approve the configuration and select **Compare exports**. Changes to the comparison invalidate its results.
 
+### Work with Parquet and larger exports
+
+Select a flat, unencrypted `.parquet` or `.pq` file. Row Muster reads its schema and row count before comparison. The same formats work for inventory exports, crosswalks, related business-rule files and lineage links. Metadata catalogues still use CSV or JSON.
+
+- Use text for identifiers. DuckDB converts numeric, boolean, date and timezone-free time values to text before applying the mapping. A numeric identifier cannot recover zeros already lost during export. Use fixed-point decimals for money and **ISO date** for a native date. Choose text for timestamp comparisons that need an explicit timezone.
+- Native nulls stay null. **Both are null** also treats empty text as null. Nested structures, repeated fields, binary data, unsupported logical types, names differing only in case and footers over 32 MiB are rejected. Flatten or convert those columns first.
+- Expand **Processing options** before approving the mapping. **Automatic** keeps mapped rows in session memory for smaller comparisons. It rescans files when the pair reaches 128 MiB or the Parquet inputs contain at least eight million mapped cells. **Rescan selected files** can reduce memory use at the cost of repeated reads. Leave the originals accessible and unchanged through inspection and export.
+- **Target rows per partition** controls how many keys are processed together. Automatic mode reduces the target for wide mappings. Choose fewer rows if a join runs out of memory. All copies of a key stay together, so a heavily repeated key can exceed the target. Inspect duplicate identifiers when the results flag skew.
+- The reconciliation summary shows the largest partition and key group on either side. DuckDB memory samples exclude browser overhead and can miss short peaks. JSON results and the HTML report include processing details. Settings apply to the session and reset on reload.
+
+Partitions apply to pair reconciliation. Crosswalks, advanced profiles, business rules, lineage groups, large exception lists and downloads still need memory. Try fewer mapped fields or turn off optional profiling when investigating a memory limit. **Cancel** stops analysis and discards the partial result.
+
 ### When identifiers change
 
-Enable **Translate keys with an identifier crosswalk** and choose a CSV with a unique source and destination tuple on each row. For example, the following crosswalk relates two legacy student numbers to new learner IDs.
+Enable **Translate keys with an identifier crosswalk** and choose a CSV or Parquet file with a unique source and destination tuple on each row. For example, the following crosswalk relates two legacy student numbers to new learner IDs.
 
 ```csv
 legacy_id,learner_id
@@ -46,7 +58,7 @@ Add up to 50 named rules per comparison. Each rule reads original export values,
 | Unique | A nonblank value occurs once among applicable records. Every duplicate occurrence fails. |
 | Numeric range | A decimal lies within inclusive limits. |
 | Date order | Both ISO dates are valid and the start is no later than the end. |
-| Reference exists | A key matches at least one related CSV row, with an optional exact filter. |
+| Reference exists | A key matches at least one related row, with an optional exact filter. |
 | Cardinality | The number of matching related rows falls between the specified inclusive bounds. |
 | Preserved relationship | Each pair of raw identifiers occurs equally often in both exports. |
 | Group totals | Both sides have the group, valid amounts and totals within the decimal tolerance. |
@@ -54,13 +66,13 @@ Add up to 50 named rules per comparison. Each rule reads original export values,
 
 For example, to require valid enrolment for active learners, choose **Reference exists**, select the destination learner ID and apply the rule when status equals `Active`. Bind an enrolment CSV. Enter its learner key header, the filter header `state` and the filter value `Valid`.
 
-A blocking failure prevents a clean result. Warnings remain visible separately. If a required CSV is unbound or no records qualify, that rule is unevaluated. The counts belong to individual rules and can overlap. Expand **View examples** for up to five failures per rule.
+A blocking failure prevents a clean result. Warnings remain visible separately. If a required file is unbound or no records qualify, that rule is unevaluated. The counts belong to individual rules and can overlap. Expand **View examples** for up to five failures per rule.
 
 ## Manage a migration
 
 ![School migration inventory showing source and destination totals, scope decisions and table actions](images/inventory.png)
 
-1. Select **Migration inventory**. Choose a side, then **Add CSV exports** or **Import catalogue**. The catalogue accepts CSV or a JSON array with a row per column. Supply `table` and `column`. Optional fields are `schema`, `type`, `key`, `constraint`, `reference` and `rows`. Preserve export column order.
+1. Select **Migration inventory**. Choose a side, then **Add exports** or **Import catalogue**. New tables from Parquet include column types and the file row count. The catalogue accepts CSV or a JSON array with a row per column. Supply `table` and `column`. Optional fields are `schema`, `type`, `key`, `constraint`, `reference` and `rows`. Preserve export column order.
 2. Under **Details**, review dependencies and bind the table export. Use **Scope** to record a decision, target, owner and reason. Partial scope uses an exact source exclusion. Use **Set scope** for a selection of tables.
 3. **Direct** and **Transformed** decisions with a single target support comparison. Use **Map** or **Review**. For **Split** and **Consolidated** decisions use **Lineage**. Returning to the inventory retains valid mapping edits in the session.
 4. **Export register** downloads the table register. **Save project** retains mapping definitions, views and decision history. You can also move a quick comparison into a new inventory with **Copy to inventory**.
@@ -78,13 +90,13 @@ The source has four invoices. One is verified, one has a misassigned fee, one la
 1. Add exports to both sides of the inventory. For each participating source choose **Scope**, mark it **In scope** or **Partial**, set **Split** or **Consolidated** and document the decision. A destination recorded under Scope must be included in the plan. For partial scope, excluded records stay in the accounting.
 2. Select **Lineage** on the source row or **Record lineage** above the inventory. Choose **New split** or **New merge** if needed. The **anchor** is the single-record side of each group. A split uses one source anchor and destination members. A merge uses a destination anchor and source members. A table belongs to at most one lineage plan.
 3. Choose a unique text key on each table. Add key columns for composite identities. Matching is exact and preserves leading zeros. Use **Add member table** to include further outputs or contributors. To split a record into several rows of the same table, add that table once and set the minimum and maximum number of rows per anchor. Set both to 2 if exactly two rows must exist. Each group requires at least one participating member overall.
-4. Choose the evidence for each member table. **Columns** reads the anchor key from the member export. **Link CSV** supplies the relationship externally. **Columns + CSV** checks that the recorded assignment agrees with independent evidence. Every participating member needs one unambiguous parent. Keys are scoped to their table.
+4. Choose the evidence for each member table. **Columns** reads the anchor key from the member export. **Link file** supplies the relationship externally. **Columns + file** checks that the recorded assignment agrees with independent evidence. Every participating member needs one unambiguous parent. Keys are scoped to their table.
 5. Select **Exact value** on every table to require a common nonblank value, such as student ID. Select **Amount to sum** on every table to compare the anchor amount to the combined member amounts. The absolute tolerance is inclusive. Use up to two decimal places, with no currency symbols or thousands separators. Leave the tolerance at zero without amounts. At least one of these checks is needed to verify a group.
-6. **Keep plan** retains the configuration in the inventory. Approving and running also keeps it. Select **Save project** after closing the dialog to download the inventory. Rebind exports under **Details** and select any link CSVs again when reopening.
+6. **Keep plan** retains the configuration in the inventory. Approving and running also keeps it. Select **Save project** after closing the dialog to download the inventory. Rebind exports under **Details** and select any link files again when reopening.
 
 ### Prepare link evidence
 
-Use one UTF-8 CSV per member table in the exact column order shown in the editor. For an invoice keyed by campus and number, and a fee keyed by entry ID, the format is shown below.
+Use one UTF-8 CSV or Parquet file per member table in the exact column order shown in the editor. For an invoice keyed by campus and number, and a fee keyed by entry ID, the format is shown below.
 
 ```csv
 anchor_1,anchor_2,member_1

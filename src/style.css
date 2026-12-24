@@ -222,6 +222,26 @@ button:disabled {
 .actions {
   margin-top: 18px;
 }
+#processing {
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid #cadde1;
+  border-radius: 7px;
+  background: #f7fafb;
+}
+#processing label {
+  min-width: 0;
+  max-width: 100%;
+}
+#processing select {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+}
+#processingPlan {
+  color: #194257;
+  font-weight: 600;
+}
 #status {
   font-weight: 650;
   margin: 0;

@@ -150,7 +150,7 @@ export function editor(p: Project, files: Map<number, File>, changed: () => void
       if (needsFile(r.kind)) {
         const el = document.createElement('input')
         el.type = 'file'
-        el.accept = '.csv'
+        el.accept = '.csv,.parquet,.pq'
         const bound = files.get(i)
         if (bound) {
           const transfer = new DataTransfer()
@@ -168,7 +168,7 @@ export function editor(p: Project, files: Map<number, File>, changed: () => void
           refresh()
           update()
         }
-        add('Related CSV', 'file', el)
+        add('Related CSV or Parquet', 'file', el)
         el.after(fileName)
       }
       const remove = document.createElement('button')

@@ -67,10 +67,11 @@ function groupCheck(p: Project, r: BusinessRule, history = false) {
 }
 
 export interface Reference {
+  sql: string
   headers: string[]
   input: number
 }
-function rowCheck(p: Project, r: BusinessRule, i: number, ref?: Reference) {
+function rowCheck(p: Project, r: BusinessRule, ref?: Reference) {
   const s = r.settings,
     x = 'c' + r.column
   let ok = present(x),
@@ -103,11 +104,10 @@ function rowCheck(p: Project, r: BusinessRule, i: number, ref?: Reference) {
     case 'Cardinality':
     case 'Reference exists': {
       const names = ref!.headers
-      const cols = names.map((_, j) => "'c" + j + "':'VARCHAR'")
       const filter = s.filter ? ' where c' + names.indexOf(s.filter) + '=?' : ''
       if (s.filter) args.push(s.value)
       join = `left join (select c${names.indexOf(s.reference)} as link_key,count(*) as links from
-    read_csv('reference${i}.csv',header=true,auto_detect=false,columns={${cols.join(',')}},delim=',',quote='"',escape='"',strict_mode=true,ignore_errors=false)
+    ${ref!.sql}
     ${filter} group by link_key) refs on link_key=${x}`
       detail = "'Related rows · ' || coalesce(links,0)::varchar"
       ok +=
@@ -196,7 +196,7 @@ export async function evaluate(
     }
     const { sql, args } = acrossExports(r.kind)
       ? { sql: groupCheck(p, r), args: r.kind === 'Group totals' ? [r.settings.tolerance] : [] }
-      : rowCheck(p, r, i, ref)
+      : rowCheck(p, r, ref)
     const statement = await con.prepare('insert into evaluated ' + sql)
     try {
       await statement.query(...args)

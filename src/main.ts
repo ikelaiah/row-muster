@@ -1,7 +1,9 @@
 import './inventory.css'
+import { exportHeaders, format, inspectExport, parquetRows } from './data'
+import { partitionPlan } from './processing'
 import { hasHistory, openHistory } from './history-view'
 import { editor, showRules, showProfiles, ruleSummary } from './quality'
-import { profileOnly } from './engine'
+import { processingPlan, profileOnly } from './engine'
 import { ruleCsv } from './export'
 import './mapping.css'
 import { initial, parameter, showSuggestions } from './mapping'
@@ -13,7 +15,6 @@ import { keyLabel, preview, categories, finding, limit, reconcile, type Row, typ
 import {
   sourceName,
   defaults,
-  headers,
   InputError,
   mapped,
   operations,
@@ -127,10 +128,11 @@ function error(e: unknown) {
     'error',
     e instanceof InputError
       ? e.message
-      : 'Comparison incomplete. Check CSV structure, encoding and available memory.'
+      : 'Comparison incomplete. Check file format, encoding and available memory.'
   )
 }
 function busy(on: boolean) {
+  if (!on) showPlan()
   setup.disabled = on
   input('open').disabled = input('clear').disabled = on
   get('inventory').inert = on
@@ -342,7 +344,7 @@ for (const [i, id] of ['source', 'target'].entries())
     get(i ? 'tname' : 'sname').textContent = 'No valid export'
     try {
       if (!file) return
-      const names = await headers(file)
+      const { names, rows } = await inspectExport(file)
       if (replacingDemo && JSON.stringify(names) !== JSON.stringify(project?.headers[i])) {
         project = undefined
         get('mapping').hidden = true
@@ -353,9 +355,15 @@ for (const [i, id] of ['source', 'target'].entries())
         )
       files[i] = file
       get(i ? 'tname' : 'sname').textContent =
-        names.length + ' columns · ' + file.size.toLocaleString() + ' bytes'
+        format(file) +
+        ' · ' +
+        names.length +
+        ' columns · ' +
+        (rows === undefined ? '' : rows.toLocaleString() + ' rows · ') +
+        file.size.toLocaleString() +
+        ' bytes'
       if (!project && files[0] && files[1]) {
-        project = defaults([await headers(files[0]), await headers(files[1])])
+        project = defaults([await exportHeaders(files[0]), await exportHeaders(files[1])])
         render()
       }
       message('idle', project ? 'Review and approve the mapping.' : 'Select the other export.')
@@ -395,7 +403,7 @@ input('project').onchange = async () => {
     project = loaded
     get('projectName').textContent = file.name + ' · Bind the original columns in the saved order.'
     render()
-    message('idle', 'Project opened. Select the two CSV exports.')
+    message('idle', 'Project opened. Select the two exports.')
   } catch (e) {
     const issue = e instanceof SyntaxError ? new InputError('Invalid JSON project.') : e
     if (planning)
@@ -539,6 +547,38 @@ async function exportFailures(business: boolean) {
   }
 }
 
+const options = () => ({
+  mode: select('storageMode').value,
+  target: Number(select('partitionSize').value)
+})
+const mib = 1024 * 1024
+function showPlan() {
+  if (!project || !files[0] || !files[1]) {
+    get('processingPlan').textContent = 'Bind both exports to see the storage plan.'
+    return
+  }
+  const { mode, target } = options()
+  const plan = processingPlan(files as Pair<File>, project, mode)
+  const source = parquetRows(files[0]), destination = parquetRows(files[1])
+  const size = plan.bytes < mib
+    ? plan.bytes.toLocaleString() + ' bytes'
+    : (plan.bytes / mib).toFixed(2) + ' MiB'
+  let estimate = ''
+  if (source && destination && plan.width) {
+    const { partitions } = partitionPlan(Math.max(source, destination), plan.width, target, plan.storage)
+    estimate = partitions + (partitions === 1 ? ' partition · ' : ' partitions · ')
+  }
+  get('processingPlan').textContent =
+    size +
+    ' of inputs · ' +
+    plan.width +
+    ' mapped fields · ' +
+    estimate +
+    (plan.storage === 'staged' ? 'Keep mapped rows in memory' : 'Rescan files') +
+    '. Compressed file size does not predict memory use. Profiles, rules and exceptions also require memory.'
+}
+select('storageMode').onchange = select('partitionSize').onchange = () => discard()
+
 async function start(synthetic: boolean) {
   const job = (active = new AbortController())
   discard()
@@ -553,12 +593,28 @@ async function start(synthetic: boolean) {
     }
     const begin = performance.now()
     result = await Promise.race([
-      reconcile(files as Pair<File>, project!, job.signal, progress, walkFile, references),
+      reconcile(files as Pair<File>, project!, job.signal, progress, walkFile, references, options()),
       new Promise<never>((_, reject) =>
         job.signal.addEventListener('abort', () => reject(job.signal.reason), { once: true })
       )
     ])
     const r = result.report
+    const m = r.processing
+    get('processingSummary').textContent =
+      (m.storage === 'rescan' ? 'Rescanned files' : 'Staged in memory') +
+      ' · ' +
+      m.partitions +
+      (m.partitions === 1 ? ' partition' : ' partitions') +
+      ' · largest partition ' +
+      m.largestPartition.toLocaleString() +
+      ' rows · largest key ' +
+      m.largestKey.toLocaleString() +
+      ' rows · highest sampled DuckDB allocation ' +
+      (m.sampledBytes / mib).toFixed(1) +
+      ' MiB (excludes browser overhead and transient peaks).' +
+      (m.largestKey > m.target
+        ? ' Key skew exceeds the partition target. Check repeated identifiers.'
+        : '')
     if (linked) {
       r.inventory = { name: inventory.name, source: linked.name, decision: current(linked) }
       inventory.compared(linked, result.state)
@@ -606,7 +662,12 @@ async function start(synthetic: boolean) {
     else if (e instanceof InputError) error(e)
     else if (e instanceof DOMException && e.name === 'NotReadableError')
       message('error', stage + ' File changed or became unreadable. Select a fresh copy of the export.')
-    else message('error', stage + ' Check file access, CSV structure, encoding and available memory.')
+    else if (e instanceof Error && /out of memory|memory limit|allocate block/i.test(e.message))
+      message(
+        'error',
+        'Memory limit reached. Try rescanning files, smaller partitions or fewer mapped fields. No result produced.'
+      )
+    else message('error', stage + ' Check file access, format, encoding and available memory.')
   } finally {
     active = undefined
     get('cancel').hidden = true
@@ -665,7 +726,7 @@ function renderWalk(p: Project) {
     ? 'Select the source keys above first.'
     : walkFile
       ? 'Bound · ' + walkFile.name
-      : 'Select the crosswalk CSV before comparing.'
+      : 'Select a CSV or Parquet crosswalk before comparing.'
   if (!w.headers.length) return
   indexes.forEach((i, n) => {
     const a = sourceName(p, i),
@@ -703,7 +764,7 @@ input('walkFile').onchange = async () => {
   get('sampleWalk').hidden = true
   const w = project!.crosswalk!
   try {
-    const names = await headers(file)
+    const names = await exportHeaders(file)
     if (w.headers.length && JSON.stringify(names) !== JSON.stringify(w.headers))
       throw new InputError(
         'Crosswalk headers changed. Turn translation off and back on to define a new contract.'
@@ -828,7 +889,13 @@ get('profileOnly').onclick = async () => {
   message('running', 'Profiling exports…')
   try {
     const { advanced, distributions, duplicates } = await Promise.race([
-      profileOnly(files as Pair<File>, project!, job.signal, (step) => message('running', step + '…')),
+      profileOnly(
+        files as Pair<File>,
+        project!,
+        job.signal,
+        (step) => message('running', step + '…'),
+        options().mode
+      ),
       new Promise<never>((_, reject) =>
         job.signal.addEventListener('abort', () => reject(job.signal.reason), { once: true })
       )

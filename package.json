@@ -4,9 +4,10 @@
   "type": "module",
   "scripts": {
     "preview": "vite preview --host 127.0.0.1",
-    "dev": "vite --host 127.0.0.1",
-    "build": "tsc --noEmit && vite build --base=./ && node scripts/notices.mjs",
-    "test": "npm run build && node tests/history-unit.mjs && node tests/history.mjs && node tests/lineage.mjs && node tests/validation.mjs && node tests/mapping.mjs && node tests/inventory.mjs && node tests/browser.mjs",
+    "dev": "node scripts/parquet.mjs && vite --host 127.0.0.1",
+    "build": "tsc --noEmit && node scripts/parquet.mjs && vite build --base=./ && node scripts/notices.mjs",
+    "test": "npm run build && node tests/processing.mjs && node tests/large.mjs && node tests/history-unit.mjs && node tests/history.mjs && node tests/lineage.mjs && node tests/validation.mjs && node tests/mapping.mjs && node tests/inventory.mjs && node tests/browser.mjs",
+    "benchmark:storage": "npm run build && node tests/storage-benchmark.mjs",
     "benchmark": "npm run build && node tests/browser.mjs --benchmark"
   },
   "dependencies": {
@@ -18,12 +19,12 @@
     "typescript": "5.9.3",
     "vite": "8.4.5"
   },
-  "version": "0.6.0",
+  "version": "0.7.0",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ikelaiah/row-muster.git"
   },
   "homepage": "https://ikelaiah.github.io/row-muster/",
-  "description": "Compare CSV exports and account for every row during a data migration."
+  "description": "Compare CSV and Parquet exports and account for every row during a data migration."
 }

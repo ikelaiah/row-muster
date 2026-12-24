@@ -8,7 +8,7 @@ Row Muster is a static TypeScript application. Vite bundles the UI, DuckDB-Wasm 
 flowchart TD
   A[Inventory or quick comparison] --> B[Validated project]
   B --> C[In-memory DuckDB worker]
-  D[Local CSV files] --> C
+  D[Local CSV and Parquet files] --> C
   C --> E[Raw records and mapped values]
   E --> F[Profiles and business checks]
   E --> G[Optional identifier crosswalk]
@@ -27,11 +27,33 @@ flowchart TD
 ## Comparison pipeline
 
 1. [The engine](../src/engine.ts) validates a copy of the project and checks input headers. It computes each fingerprint as SHA-256 over the concatenated binary SHA-256 digests of consecutive 4 MiB blocks. This differs from the ordinary whole-file SHA-256 used for release downloads.
-2. [The SQL plan](../src/plan.ts) reads CSV fields as text to preserve identifiers and supplies positional column names. Mapped values retain their raw counterparts. Typed conversions use explicit formats, and money uses fixed-point decimals. Source exclusions retain a flag for accounting.
+2. [File binding](../src/data.ts) reads CSV fields as text and projects supported Parquet scalars to text inside DuckDB. The engine registers only internal file names and uses positional column aliases. Original headings stay out of SQL. [The SQL plan](../src/plan.ts) retains raw values alongside mapped values. Typed conversions use explicit formats, and money uses fixed-point decimals. Source exclusions retain a flag for accounting.
 3. [Crosswalk validation](../src/crosswalk.ts) checks both directions before pairing rows. Separate groups keep ambiguous or untranslated keys from accidentally matching a destination with the same text.
 4. [Profiling](../src/profiling.ts) builds one histogram at a time before exclusions. [Business checks](../src/rules.ts) use validated rule types and original fields. Literal comparisons use bound parameters. No imported rule can supply a script or SQL expression. Group totals and relationship checks include groups that appear on only one side.
-5. The engine partitions key groups by hash using a target of 125,000 rows per batch. Exact key equality determines membership. Repeated source keys and conflicting destination copies remain unresolved. Identical extra destination copies are counted separately. For each export the sum of row dispositions must equal its input count or the result is withheld.
+5. The engine partitions key groups by hash. Exact key equality determines membership. Repeated source keys and conflicting destination copies remain unresolved. Identical extra destination copies are counted separately. For each export the sum of row dispositions must equal its input count or the result is withheld.
 6. [Exports](../src/export.ts) separate aggregate reports from row-level CSV evidence. The UI pages exception groups and retrieves supporting records on demand. A blocking rule failure can fail a run with no reconciliation exceptions.
+
+## Large export processing
+
+[Storage selection](../src/processing.ts) is session-only. Automatic mode rescans the selected files when their combined size reaches 128 MiB or the mapped Parquet columns represent at least eight million cells. Otherwise it stages projected rows in DuckDB temporary tables. These thresholds guide execution and do not predict peak memory. File-backed views reuse the same SQL expressions for rescanning, including in drill-down and history capture.
+
+For each comparison, the larger physical row count determines the number of partitions. The default target is 125,000 rows per side for staged data and 250,000 for rescans. Above 12 mapped fields, scale the target by 12 divided by the field count. Users can override it. Hash the exact mapped key tuple and, when present, the crosswalk lane. Both sides use the same divisor. Group rows before joining to avoid multiplying copies. Discard matched intermediates after each partition. A single key can exceed the target. The report records the largest key and actual partition size on either side.
+
+The report samples DuckDB memory before the partition loop, after each partition join and after accounting. Samples omit transient peaks, other browser allocations and JavaScript. Profiling, rules, crosswalk preparation and split or merge checks retain their own whole-dataset operations. They can still exhaust memory. Rescans require the original file handles to remain readable.
+
+### Storage benchmark
+
+During v0.7.0 development, [fixture 1](../tests/storage-benchmark.mjs) generated one million records per side. Each had a zero-padded text key, a two-place decimal and ten low-cardinality integers. No random seed was needed. The reversed destination replaced key 1 with an extra copy of 2 and added one cent to every thousandth key. Both ledgers balanced on all five trials. Expected and observed results were 998,999 matches, 1,000 mismatches, one missing key, one excess copy and no unresolved records. The Parquet inputs were 5,502,897 and 5,505,529 bytes. No optional profiling or business rules were enabled.
+
+Measurements used headless Edge 159.0.4402.78, single-threaded DuckDB-Wasm 1.4.3, Windows build 26300, an Intel Core i7-11800H and 15.7 GiB RAM. Timing starts at **Compare exports** and includes fingerprinting through the first results page. File selection and schema discovery precede timing. Each mode used a fresh browser and each comparison used a fresh worker.
+
+| Mode | Partitions | First / repeat (s) | Median / worst (s) | Highest sampled DuckDB (MiB) | Highest summed browser working set per trial (MiB) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Staged | 8 | 52.9 / 50.8 | 51.9 / 52.9 | 576.4 | 1,351 / 1,413 |
+| Rescan | 8 | 125.0 / 137.3 | 131.1 / 137.3 | 96.8 | 1,070 / 1,174 |
+| Rescan | 4 | 85.3 / — | 85.3 / 85.3 | 144.0 | 1,284 |
+
+These are observations from one machine. The four-partition trial traded a larger join for fewer file scans. This informed the higher automatic target for rescans. Eight-partition trials used the development build before the version label changed. The four-partition trial overlapped other local checks. The working-set sums sample existing browser processes and can double-count shared pages. They include the browser baseline. Neither memory column measures every allocation. See [benchmark instructions](../CONTRIBUTING.md#verification) to repeat the experiment.
 
 ## Split and merge accounting
 
@@ -58,6 +80,8 @@ The worker uses an in-memory database with a 1,200 MB DuckDB memory limit, a dis
 Cancellation terminates the worker. Keeping the completed worker open supports evidence inspection until the result is discarded. Profile-only runs release their worker on completion. The app does not persist a session across reloads. Local downloads, browser caches and the host's ordinary web requests have separate lifetimes.
 
 ## Build and deployment
+
+[The build helper](../scripts/parquet.mjs) checks a cached DuckDB v1.4.3 `wasm_mvp` Parquet extension against its pinned SHA-256 digest. If absent, it downloads it from the official DuckDB extension repository. To build offline with dependencies already installed, prepopulate `public/extensions/v1.4.3/wasm_mvp/parquet.duckdb_extension.wasm`. Update the version, platform and checksum together when upgrading DuckDB. The worker loads this signed extension explicitly from the same site only for Parquet inputs. Keep the complete directory layout when hosting the static build.
 
 `npm run build` type-checks, bundles the site and adds licence texts. [CI and Pages](../.github/workflows/ci.yml) installs locked dependencies and runs the browser suite in Chromium on Ubuntu. Pull requests receive read-only repository access. Only successful runs on `main` can pass their static artifact to the deployment job, which has Pages and identity-token permissions.
 

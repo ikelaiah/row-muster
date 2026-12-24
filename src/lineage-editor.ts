@@ -120,7 +120,7 @@ export function lineageEditor(
     get('runLineage').hidden = !draft
     get('lineageFields').replaceChildren()
     get('lineageHint').textContent = !draft
-      ? 'Add CSV exports on both sides of the inventory. Under Scope choose In scope or Partial, then Split or Consolidated. Create a plan here or choose a saved plan.'
+      ? 'Add CSV or Parquet exports on both sides of the inventory. Under Scope choose In scope or Partial, then Split or Consolidated. Create a plan here or choose a saved plan.'
       : draft.kind === 'Split'
         ? 'Split · One source record supplies one or more destination records.'
         : 'Merge · One destination record combines one or more source records.'
@@ -286,12 +286,12 @@ export function lineageEditor(
         choose(
           'Link by',
           'mode',
-          ['Columns', 'Link CSV', 'Columns + CSV'],
-          m.confirm ? 'Columns + CSV' : m.via.length ? 'Columns' : 'Link CSV',
+          ['Columns', 'Link file', 'Columns + file'],
+          m.confirm ? 'Columns + file' : m.via.length ? 'Columns' : 'Link file',
           (v) => {
-            m.confirm = v === 'Columns + CSV'
+            m.confirm = v === 'Columns + file'
             m.via =
-              v === 'Link CSV'
+              v === 'Link file'
                 ? []
                 : m.via.length
                   ? m.via
@@ -312,7 +312,7 @@ export function lineageEditor(
         if (!m.via.length || m.confirm) {
           const file = document.createElement('input')
           file.type = 'file'
-          file.accept = '.csv'
+          file.accept = '.csv,.parquet,.pq'
           const bound = links.get(id)
           if (bound) {
             const transfer = new DataTransfer()
@@ -329,10 +329,9 @@ export function lineageEditor(
               refresh()
             }
           }
-          add('Link CSV', 'links', file)
+          add('Link CSV or Parquet', 'links', file)
           const schema = document.createElement('p')
-          schema.textContent =
-            'One link per member. CSV header in order · ' + linkHeaders(p, m).join(',')
+          schema.textContent = 'One link per member. Columns in order · ' + linkHeaders(p, m).join(',')
           card.append(schema)
         }
         for (const limit of ['min', 'max'] as const) {
@@ -388,11 +387,7 @@ export function lineageEditor(
     }
   }
   get('removePlan').onclick = () => {
-    if (
-      !confirm(
-        'Delete this lineage plan from the inventory? Source decisions and CSV files will remain.'
-      )
-    )
+    if (!confirm('Delete this lineage plan from the inventory? Source decisions and files will remain.'))
       return
     invalidate(original)
     model().lineage = plans().filter((p) => p !== original)
@@ -405,7 +400,7 @@ export function lineageEditor(
     note(
       e instanceof InputError
         ? e.message
-        : 'Lineage incomplete. Check file access, CSV structure, encoding and available memory.',
+        : 'Lineage incomplete. Check file access, format, encoding and available memory.',
       'Incomplete'
     )
   }

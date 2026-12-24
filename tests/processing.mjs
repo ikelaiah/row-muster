@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict'
+import { partitionPlan, storagePlan } from '../src/processing.ts'
+
+assert.deepEqual(partitionPlan(125001, 4, 0), { partitions: 2, target: 125000 })
+assert.deepEqual(partitionPlan(1000000, 12, 0), { partitions: 8, target: 125000 })
+assert.deepEqual(partitionPlan(1000000, 12, 0, 'rescan'), { partitions: 4, target: 250000 })
+assert.equal(partitionPlan(1000000, 12, 125000, 'rescan').partitions, 8)
+assert.ok(partitionPlan(1000000, 48, 0, 'rescan').target < 125000)
+assert.ok(partitionPlan(125000, 80, 0).partitions > 1)
+assert.equal(partitionPlan(26001, 1, 25000).partitions, 2)
+assert.throws(() => partitionPlan(0, 2, 0))
+assert.throws(() => partitionPlan(100, 1, -1))
+assert.throws(() => partitionPlan(100, 1, NaN))
+assert.equal(storagePlan('staged', 300000000, 10000000), 'staged')
+assert.equal(storagePlan('rescan', 1, 0), 'rescan')
+assert.equal(storagePlan('auto', 1, 0), 'staged')
+assert.equal(storagePlan('auto', 300000000, 0), 'rescan')
+assert.equal(storagePlan('auto', 10000, 24000000), 'rescan')
+assert.throws(() => storagePlan('disk', 1, 1))
+console.log('Storage and partition selection passed')

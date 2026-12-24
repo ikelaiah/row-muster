@@ -1,5 +1,6 @@
-import { DuckDBDataProtocol, type AsyncDuckDBConnection } from '@duckdb/duckdb-wasm'
-import { connect, database, fingerprint, limit, query, type Row } from './engine'
+import type { AsyncDuckDBConnection } from '@duckdb/duckdb-wasm'
+import { fingerprint, limit, query, type Row } from './engine'
+import { bindExport, database, openDatabase } from './data'
 import {
   current,
   lineageEndpoints,
@@ -11,7 +12,7 @@ import {
   type LineagePlan,
   type Member
 } from './inventory'
-import { check, headers, version } from './project'
+import { check, version } from './project'
 import { asMoney } from './rules'
 
 export type LineageRun = Awaited<ReturnType<typeof reconcileLineage>>
@@ -30,12 +31,6 @@ function tuple(cols: string[]) {
   return 'case when not (' + blank + ') then ' + key + ' end'
 }
 
-function csv(id: string, columns: string[]) {
-  const fields = columns.map((_, i) => "'c" + i + "':'VARCHAR'")
-  return `read_csv('${id}.csv',header=true,auto_detect=false,columns={${fields.join(',')}},
- delim=',',quote='"',escape='"',strict_mode=true,ignore_errors=false,allow_quoted_nulls=false)`
-}
-
 async function resolveLinks(con: AsyncDuckDBConnection) {
   // Aggregate both directions before joining to ensure a repeated edge never multiplies a record.
   await con.query(`create temp table identities as
@@ -50,7 +45,7 @@ async function resolveLinks(con: AsyncDuckDBConnection) {
  if(a.copies is null,'Unknown anchor',null),
  if(m.copies is null,'Unknown member',null),
  if(a.copies>1 or m.copies>1,'Duplicate record key',null),
- if(m.confirm_link and m.recorded_parent is distinct from e.parent,'Parent differs from link CSV',null),
+ if(m.confirm_link and m.recorded_parent is distinct from e.parent,'Parent differs from link file',null),
  if(a.excluded or m.excluded,'Excluded record linked',null)) as problem
  from edges e left join identities a on a.part=0 and a.rid=e.parent
  left join identities m on m.part=e.part and m.rid=e.rid`)
@@ -60,8 +55,8 @@ async function resolveLinks(con: AsyncDuckDBConnection) {
  select r.* exclude(parent),if(r.external_link,p.parent,r.parent) as parent,
  case when r.rid is null then 'Blank record key'
  when i.copies>1 then 'Duplicate record key'
- when p.broken then 'Invalid link CSV evidence'
- when (r.external_link or r.confirm_link) and p.parent is null and not r.omitted then 'Missing link CSV evidence'
+ when p.broken then 'Invalid link file evidence'
+ when (r.external_link or r.confirm_link) and p.parent is null and not r.omitted then 'Missing link file evidence'
  when not r.external_link and r.parent is null and not r.omitted then 'Blank parent key'
  else '' end as problem
  from raw r left join identities i using(part,rid) left join pointers p using(part,rid)`)
@@ -202,12 +197,12 @@ export async function reconcileLineage(
   const tables = new Map(model.tables.map((t) => [ref(t), t]))
   const endpoints = lineageEndpoints(p)
   for (const [i, { id }] of endpoints.entries()) {
-    check(files.has(id), 'Bind the CSV for ' + id + ' before running.')
+    check(files.has(id), 'Bind the CSV or Parquet export for ' + id + ' before running.')
     if (i) {
       const m = p.members[i - 1]
       check(
         (m.via.length && !m.confirm) || manifests.has(id),
-        'Bind the link CSV for ' + id + ' before running.'
+        'Bind the link CSV or Parquet file for ' + id + ' before running.'
       )
     }
   }
@@ -223,15 +218,15 @@ export async function reconcileLineage(
   }
   signal.addEventListener('abort', close, { once: true })
   try {
-    const con = await connect(db)
+    const con = await openDatabase(db)
     const inputs: ({ name: string; columns: string[] } & Awaited<ReturnType<typeof fingerprint>>)[] = []
     async function bind(id: string, name: string, expected: string[], file?: File) {
-      check(file, 'Bind the CSV for ' + name + ' before running.')
-      check(same(await headers(file), expected), 'Check the CSV headers and order for ' + name + '.')
+      check(file, 'Bind the CSV or Parquet export for ' + name + ' before running.')
+      const input = await bindExport(db, con, id, file)
+      check(same(input.names, expected), 'Check the headers and order for ' + name + '.')
       inputs.push({ name, columns: expected, ...(await fingerprint(file, signal)) })
       signal.throwIfAborted()
-      await db.registerFileHandle(id + '.csv', file, DuckDBDataProtocol.BROWSER_FILEREADER, true)
-      return csv(id, expected)
+      return input.sql
     }
     await con.query(`create temp table raw(part integer, ordinal bigint, rid varchar, parent varchar,
  omitted boolean,attr varchar,amount varchar,external_link boolean,confirm_link boolean)`)
