@@ -51,7 +51,7 @@ export async function verifyResult(file: File, current: Report) {
   const doc = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()))
   check(
     doc?.format === format && doc.formatVersion === formatVersion,
-    'Unsupported result format. Choose a JSON results file from Row Muster 1.0.'
+    'Unsupported result format. Choose JSON results from the same Row Muster release.'
   )
   const { checksum, ...body } = doc
   check(

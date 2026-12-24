@@ -44,7 +44,7 @@ In **Migration inventory**, choose **Source** or **Destination**, then **Import 
 
 ## Trace a split or merge
 
-In v0.5.0, choose **Migration inventory → Load lineage demo**. Approve the invoice plan and select **Reconcile lineage**. Trace invoice `002`. Its two parts add up to the original 90.00, but one fee is assigned to the wrong student. Switch plans to see five payments combine into two receipts.
+Choose **Migration inventory → Load lineage demo**. Approve the invoice plan and select **Reconcile lineage**. Trace invoice `002`. Its two parts add up to the original 90.00, but one fee is assigned to the wrong student. Switch plans to see five payments combine into two receipts.
 
 ![A split invoice with equal totals and a fee assigned to another student](docs/images/lineage.png)
 
@@ -76,7 +76,7 @@ Open [localhost:8080](http://localhost:8080/) in a current desktop Chromium brow
 
 ## Data handling and limits
 
-Row Muster runs in your browser. It reads selected files locally and has no application server, account system or analytics. The hosted site downloads application assets from GitHub Pages. For sensitive work, use a reviewed local build in an approved environment.
+Select the [**Data privacy** shield](docs/user-guide.md#data-privacy) to review how Row Muster uses your files. It processes them in your browser without uploads, login, registration or analytics. The hosted site downloads application assets from GitHub Pages. For sensitive work, use a reviewed local build in an approved environment.
 
 **HTML report** and **Printable report** start with **Download totals**. This choice omits names, record values, notes and fingerprints. Counts may still be sensitive. Select **Download details** when the recipient needs the configuration or evidence. Check the contents before sharing any download. Row Muster does not encrypt these files.
 

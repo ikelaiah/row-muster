@@ -56,7 +56,7 @@ try {
     )
   }
   const split = await run('Exceptions')
-  assert.equal(split.version, '1.0.0')
+  assert.equal(split.version, '1.1.0')
   assert.equal(split.format, 'row-muster/result/1')
   assert.equal(split.kind, 'lineage')
   const checkEarlierSplit = async () => {

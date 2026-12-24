@@ -8,6 +8,12 @@ Select **Run school demo**. The two exports each contain 10,000 synthetic record
 
 **Try crosswalk demo** shows how a key change can affect a comparison. **Try rules demo** shows a missing enrolment and a balance warning even though every student record matches. Each demo replaces the current quick comparison. Save work you want to keep first.
 
+## Data privacy
+
+Select the **Data privacy** shield in the header before choosing files. Row Muster requires no login or registration. It uses your files in this tab only for the work you request. It does not upload them or use them for analytics or training.
+
+The browser downloads application assets from the hosting site, including the Parquet reader when needed. For restricted data, have IT review and [host a local copy](../README.md#run-a-local-copy). **Clear session** discards unsaved work. [Protect downloaded reports and projects](#read-and-retain-evidence) separately because they are unencrypted.
+
 ## Keyboard navigation
 
 Press Tab after opening the app to reach **Skip to workspace**, then Enter to move to the navigation bar. Use Tab or Shift+Tab to move between controls. Use Enter on buttons and Space on checkboxes. Tables inside scrolling regions have their own tab stop. Use the arrow keys to scroll a focused region.
@@ -16,7 +22,7 @@ When a comparison starts, focus moves to **Cancel**. Press Enter to stop the job
 
 ## Compare your first pair
 
-1. Under **Quick compare**, choose two CSV or Parquet exports. You can mix formats. Use unique nonblank names and up to 256 columns. CSVs need comma-separated UTF-8 data and one header line. Both exports need data for a comparison. Preserve leading zeros when exporting identifiers.
+1. In **Quick compare**, use **Choose source** for the original export and **Choose destination** for the migrated export. You can also drop one file in each area. See **File requirements** for a reminder. You can mix CSV and Parquet. Use unique nonblank names and up to 256 columns. CSVs need comma-separated UTF-8 data and one header line. Both exports need data for a comparison. Preserve leading zeros when exporting identifiers.
 2. Review the exact-name defaults and **Mapping suggestions**. Assign each destination column at most once. Use **Reuse source** to derive another output. Check every ignored column.
 3. Select a stable, required text key. Tick several fields for a composite key such as campus and student number. Whitespace-only keys are invalid. Keep identifiers as text.
 4. Choose transformations and select **Preview transformations**. This shows up to five source records before key translation. For a source date of `04/05/2012`, choose `DD/MM/YYYY` if the expected destination is `2012-05-04`. For a code map, enter one pair per line, such as `A=Active`. Decimal amounts support 16 whole digits and two decimal places. A tolerance of `0.01` accepts exactly one cent of difference.

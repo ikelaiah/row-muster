@@ -273,7 +273,7 @@ export function args(p: Project, f: Field): string[] {
     check(second.length && third.length, 'Enter a comparison value and replacement.')
   return values
 }
-export const version = '1.0.0'
+export const version = '1.1.0'
 export const mapped = (p: Project) => p.fields.flatMap((f, i) => (f.target < 0 ? [] : [i]))
 
 export const businessKinds = [

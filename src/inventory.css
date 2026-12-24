@@ -1,20 +1,3 @@
-nav {
-  display: flex;
-  gap: 16px;
-  border-bottom: 1px solid #cddce0;
-  margin: 18px 0;
-}
-nav button {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  padding: 10px 4px;
-  border-bottom: 3px solid transparent;
-}
-nav button[aria-pressed='true'] {
-  border-color: #056b62;
-  color: #056b62;
-}
 #linked {
   display: flex;
   gap: 16px;

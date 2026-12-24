@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>Row Muster · Reconciliation workspace</title>
     <link rel="icon" href="/mark.svg" />
@@ -14,23 +14,74 @@
   <body>
     <a class="skip" href="#workspace">Skip to workspace</a>
     <header>
-      <div>
-        <img src="/mark.svg" alt="" width="30" /><strong>Row Muster</strong
-        ><span>Account for every row.</span><small>Local session &nbsp; · &nbsp; v1.0.0</small>
+      <div class="masthead">
+        <div class="brand">
+          <img src="/mark.svg" alt="" width="34" height="34" />
+          <strong>Row Muster</strong>
+          <small>v1.1.0</small>
+        </div>
+        <nav aria-label="Workspace" id="workspace" tabindex="-1">
+          <button id="showQuick" aria-pressed="true">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4M20 7l-4 4M4 17l4-4"/></svg>
+            Quick compare
+          </button>
+          <button id="showInventory" aria-pressed="false">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 10v10"/></svg>
+            Migration inventory
+          </button>
+          <button id="showHistory" aria-haspopup="dialog">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5v5h5m-5 0a9 9 0 1 1 1 7M12 7v5l4 2"/></svg>
+            Run history
+          </button>
+        </nav>
+        <button id="privacy" aria-haspopup="dialog" aria-controls="privacyDialog">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3.5 5.5V11c0 5.1 3.1 8.6 8.5 11 5.4-2.4 8.5-5.9 8.5-11V5.5Z"/><path d="m8.5 11.5 2.5 2.6 4.8-5"/></svg>
+          Data privacy
+        </button>
       </div>
     </header>
-    <main>
+    <dialog id="privacyDialog" aria-labelledby="privacyTitle" aria-describedby="privacyIntro">
       <div class="bar">
-        <h1 id="title">Reconciliation workspace</h1>
-        <button id="newMigration" hidden>New project</button>
-        <button id="open">Open project</button><input id="project" type="file" accept=".json" hidden />
-        <button id="save" disabled>Save project</button><button id="clear">Clear session</button>
+        <h2 id="privacyTitle">Your files stay on this device</h2>
+        <form method="dialog">
+          <button id="closePrivacy" aria-label="Close data privacy" autofocus>
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg>
+          </button>
+        </form>
       </div>
-      <nav aria-label="Workspace" id="workspace" tabindex="-1">
-        <button id="showQuick" aria-pressed="true">Quick compare</button>
-        <button id="showInventory" aria-pressed="false">Migration inventory</button>
-        <button id="showHistory" aria-haspopup="dialog">Run history</button>
-      </nav>
+      <p id="privacyIntro">Row Muster runs in your browser. No login or registration is required.</p>
+      <dl>
+        <dt>Local processing</dt>
+        <dd>Row Muster uses your files only for the work you request. It does not upload your data, share it with third parties or use it for analytics or training.</dd>
+        <dt>Network access</dt>
+        <dd>Your browser loads Row Muster and its tools from this site. It fetches the Parquet reader only when needed.</dd>
+        <dt>Session and downloads</dt>
+        <dd>Clear session or close this tab to discard unsaved work. Downloads are unencrypted and remain on your device.</dd>
+      </dl>
+      <p class="it-note">For restricted data, ask IT to review and host a local copy of the release.</p>
+    </dialog>
+    <main>
+      <div class="page-heading">
+        <div>
+          <h1 id="title">Compare two exports</h1>
+          <p id="projectName">Match records across CSV or Parquet files and investigate differences.</p>
+        </div>
+        <div class="bar project-actions">
+          <button id="newMigration" hidden>New project</button>
+          <button id="open">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18V5a1 1 0 0 1 1-1h6l2 3h7a1 1 0 0 1 1 1v3M3 19l3-8h16l-3 8a1 1 0 0 1-1 1H4Z"/></svg>
+            Open project
+          </button><input id="project" type="file" accept=".json" hidden />
+          <button id="save" disabled>
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h12l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 3v6h8V3m-9 18v-8h10v8"/></svg>
+            Save project
+          </button>
+          <button id="clear">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4v6h6m-6 0a8.5 8.5 0 1 1 1 7"/></svg>
+            Clear session
+          </button>
+        </div>
+      </div>
       <dialog id="exportReview" aria-labelledby="exportTitle" aria-describedby="exportScope exportWarning">
         <form method="dialog">
           <h2 id="exportTitle">Review download</h2>
@@ -403,20 +454,48 @@
         <ol id="history"></ol>
       </dialog>
       <div id="comparison">
-        <p id="projectName">
-          Compare CSV or Parquet exports locally. Files and findings stay in this tab until you export
-          them.
-        </p>
         <div id="linked" hidden>
           <button id="returnToInventory">Return to inventory</button><span id="pairInfo"></span>
         </div>
         <fieldset id="setup">
-          <section>
-            <div class="bar">
-              <h2><b>01</b> Select exports</h2>
-              <button id="ruleDemo">Try rules demo</button
-              ><button id="walkDemo">Try crosswalk demo</button
-              ><button id="demo">Run school demo</button>
+          <section id="fileSelection" aria-label="Select exports">
+            <div class="step-bar">
+              <ol class="steps" aria-label="Comparison progress">
+                <li aria-current="step"><span>1</span>Select exports</li>
+                <li><span>2</span>Map fields</li>
+                <li><span>3</span>Reconcile</li>
+              </ol>
+              <button id="requirements" aria-expanded="false" aria-controls="fileHelp">
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg>
+                File requirements
+              </button>
+            </div>
+            <p id="fileHelp" hidden>
+              Use UTF-8 CSV or flat Parquet with 1–256 unique, single-line column names. Keep identifiers
+              with leading zeros as text. CSV blank lines are ignored.
+            </p>
+            <div class="pair-files">
+              <label class="file-slot" for="source">
+                <img src="/source.svg" width="76" height="64" alt="" />
+                <strong id="sourceName">Source export</strong>
+                <span id="sname">Drop the original file here</span>
+                <span class="browse">Choose source</span>
+                <input id="source" type="file" accept=".csv,text/csv,.parquet,.pq" aria-label="Choose source CSV or Parquet" aria-describedby="sourceName sname" />
+              </label>
+              <svg class="pair-arrow" aria-hidden="true" viewBox="0 0 40 24">
+                <path d="M2 12h35m-8-8 8 8-8 8"/>
+              </svg>
+              <label class="file-slot" for="target">
+                <img src="/destination.svg" width="76" height="64" alt="" />
+                <strong id="targetName">Destination export</strong>
+                <span id="tname">Drop the migrated file here</span>
+                <span class="browse">Choose destination</span>
+                <input id="target" type="file" accept=".csv,text/csv,.parquet,.pq" aria-label="Choose destination CSV or Parquet" aria-describedby="targetName tname" />
+              </label>
+            </div>
+            <div class="local-note">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></svg>
+              <span>Files are processed in your browser. No uploads, login or registration.</span>
             </div>
             <div id="samples" hidden>
               <p>Save the synthetic exports to rerun this project later.</p>
@@ -424,24 +503,21 @@
               ><button id="sampleSource">Download students.csv</button>
               <button id="sampleTarget">Download learners.csv</button>
             </div>
-            <div class="grid">
-              <label
-                >Source CSV or Parquet<input id="source" type="file" accept=".csv,text/csv,.parquet,.pq" /><span id="sname"
-                  >Original records</span
-                ></label
-              >
-              <label
-                >Destination CSV or Parquet<input id="target" type="file" accept=".csv,text/csv,.parquet,.pq" /><span id="tname"
-                  >Migrated records</span
-                ></label
-              >
-            </div>
-            <p>
-              Use UTF-8 CSV or flat Parquet with unique, single-line column names. Keep identifiers
-              with leading zeros as text. CSV blank lines are ignored. The
-              Wattle District Schools demo uses 10,000 fictional records per file.
-            </p>
           </section>
+          <div id="examples">
+            <img src="/wattle.svg" alt="" width="178" height="94" />
+            <div class="demo-copy">
+              <h2>Explore with sample data</h2>
+              <p>Find missing students, duplicate records and changed dates in two fictional exports of 10,000 rows each.</p>
+            </div>
+            <div class="example-actions">
+              <button id="demo">
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 4 14 8-14 8Z"/></svg>
+                Run school demo
+              </button>
+              <div><button id="ruleDemo">Try rules demo</button><button id="walkDemo">Try crosswalk demo</button></div>
+            </div>
+          </div>
           <section id="mapping" hidden>
             <div class="bar">
               <h2><b>02</b> Map fields</h2>
@@ -606,9 +682,9 @@
             >
           </section>
         </fieldset>
-        <div class="bar actions">
+        <div class="bar actions" id="compareActions">
           <button id="run" disabled>Compare exports</button><button id="cancel" hidden>Cancel</button>
-          <p role="status" id="status" tabindex="-1">Choose two exports, open a saved project or run the demo.</p>
+          <p role="status" id="status" tabindex="-1" data-state="idle">Choose two exports, open a saved project or run the demo.</p>
         </div>
         <dialog id="previewDialog" aria-label="Transformation preview">
           <div class="bar">
@@ -759,7 +835,7 @@
           </section>
           <section>
             <div class="bar">
-              <h2><b>04</b> Investigate</h2>
+              <h2>Investigate</h2>
               <label
                 >Finding
                 <select id="filter">

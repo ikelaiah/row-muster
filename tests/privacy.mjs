@@ -28,15 +28,29 @@ try {
   const el = (id) => p.locator('#' + id)
   const click = (id) => el(id).click()
   const upload = async (id, value) => {
-    await el(id).setInputFiles({
+    const chooser = p.waitForEvent('filechooser')
+    await click(id)
+    await (await chooser).setFiles({
       name: 'PRIVATE-' + id + '.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('id,PRIVATE_FIELD\nPRIVATE_KEY,' + value)
     })
     await p.waitForSelector('#setup:enabled')
   }
+  await click('privacy')
+  const notice = await el('privacyDialog').innerText()
+  assert.match(notice, /no login or registration/i)
+  assert.match(notice, /does not upload/i)
+  assert.match(notice, /unencrypted/i)
+  await click('closePrivacy')
+  assert.ok(await el('privacyDialog').isHidden())
   await upload('source', 'PRIVATE_SOURCE')
+  assert.match(await el('sourceName').innerText(), /PRIVATE-source.csv/)
+  await click('privacy')
+  assert.doesNotMatch(await el('privacyDialog').innerText(), /PRIVATE/)
+  await p.keyboard.press('Escape')
   await upload('target', 'PRIVATE_DEST')
+  assert.match(await p.locator('.steps [aria-current="step"]').innerText(), /Map fields/)
   await el('f0-1').check()
   await p.evaluate(() => {
     document.getElementById('preview').click()

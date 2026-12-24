@@ -100,12 +100,12 @@ try {
     assert.equal(doc.format, 'row-muster/result/1')
     assert.equal(doc.formatVersion, '1.0.0')
     assert.equal(doc.kind, 'pair')
-    assert.equal(doc.version, '1.0.0')
+    assert.equal(doc.version, '1.1.0')
     assert.equal(doc.inputs[1].sha256Of4MiBBlockDigests, hash(hash(csv(rows))).toString('hex'))
     return doc
   }
   await p.goto(origin)
-  assert.match(await p.locator('header small').innerText(), /v1\.0\.0/)
+  assert.equal(await p.locator('header small').innerText(), 'v1.1.0')
   const schema = 'row-muster-1.0.0.schema.json'
   const served = await p.request.get(origin + schema)
   assert.equal(served.status(), 200)
@@ -163,6 +163,7 @@ try {
     /Reported results differ/
   )
   await check(withIntegrity({ ...details, version: '9.9.9' }), /version differs/)
+  await check(withIntegrity({ ...details, version: '1.0.0' }), /version differs/)
   await check(
     withIntegrity({ ...details, processing: { ...details.processing, storage: 'other' } }),
     /Invalid processing/

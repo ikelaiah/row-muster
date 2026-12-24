@@ -26,6 +26,7 @@ import { linkCsv, csv, download, html, json, profileRows, rule } from './export'
 import { reviewExport } from './report'
 import { waitForJob } from './jobs'
 import { resultActions } from './result-actions'
+import './workbench.css'
 
 const get = (id: string) => document.getElementById(id)!
 const input = (id: string) => get(id) as HTMLInputElement
@@ -45,6 +46,15 @@ let offset = 0
 let request = 0
 let linked: Table | undefined
 let planning = false
+const introduction = get('projectName').textContent
+const quickTitle = get('title').textContent
+const steps = document.querySelectorAll<HTMLElement>('.steps li')
+get('privacy').onclick = () => (get('privacyDialog') as HTMLDialogElement).showModal()
+get('requirements').onclick = () => {
+  const help = get('fileHelp')
+  help.hidden = !help.hidden
+  get('requirements').setAttribute('aria-expanded', String(!help.hidden))
+}
 const inventory = workspace((t, p, pair) => {
   if (
     (project || files.some(Boolean)) &&
@@ -72,14 +82,15 @@ function screen(show: boolean) {
     ? 'Migration inventory'
     : linked
       ? 'Table comparison'
-      : 'Reconciliation workspace'
+      : quickTitle
+  get('projectName').hidden = show
   get('comparison').hidden = show
   get('inventory').hidden = !show
   get('newMigration').hidden = !show
   get('linked').hidden = !linked
   get('showQuick').setAttribute('aria-pressed', String(!show))
   get('showInventory').setAttribute('aria-pressed', String(show))
-  setup.querySelector('section')!.hidden = !!linked
+  get('fileSelection').hidden = get('examples').hidden = !!linked
   for (const id of ['omit', 'column', 'equals', 'reason']) input(id).disabled = !!linked
   if (show) inventory.refresh()
   busy(false)
@@ -136,7 +147,16 @@ function error(e: unknown) {
   )
 }
 function busy(on: boolean) {
-  if (!on) showPlan()
+  if (!on) {
+    showPlan()
+    const stage = result ? 2 : files[0] && files[1] ? 1 : 0
+    get('fileSelection').classList.toggle('paired', stage > 0)
+    steps.forEach((step, i) => {
+      if (i === stage) step.setAttribute('aria-current', 'step')
+      else step.removeAttribute('aria-current')
+      step.classList.toggle('complete', i < stage)
+    })
+  }
   setup.disabled = on
   input('open').disabled = input('clear').disabled = on
   get('inventory').inert = on
@@ -294,6 +314,18 @@ for (const id of ['column', 'equals', 'reason'])
     }
   }
 
+function showFile(i: number, detail?: string) {
+  const file = files[i]
+  const name = get(i ? 'targetName' : 'sourceName')
+  name.textContent = file?.name ?? (i ? 'Destination export' : 'Source export')
+  name.closest('label')!.classList.toggle('bound', !!file)
+  get(i ? 'tname' : 'sname').textContent =
+    detail ?? (i ? 'Drop the migrated file here' : 'Drop the original file here')
+}
+function showDemoFiles() {
+  showFile(0, 'Sample source')
+  showFile(1, 'Sample destination')
+}
 function clearFiles() {
   references = new Map()
   get('sampleRelated').hidden = true
@@ -304,15 +336,15 @@ function clearFiles() {
   get('samples').hidden = true
   files.fill(undefined)
   for (const id of ['source', 'target']) input(id).value = ''
-  get('sname').textContent = 'Original records'
-  get('tname').textContent = 'Migrated records'
+  showFile(0)
+  showFile(1)
 }
 function reset() {
   discard()
   clearFiles()
   project = undefined
   get('fields').replaceChildren()
-  get('projectName').textContent = 'Local session · No uploads'
+  get('projectName').textContent = introduction
   render()
   message('idle', 'Choose two exports or open a project.')
 }
@@ -324,7 +356,10 @@ get('clear').onclick = () => {
     return
   location.reload()
 }
-for (const [i, id] of ['source', 'target'].entries())
+for (const [i, id] of ['source', 'target'].entries()) {
+  const slot = input(id).closest('label')!
+  input(id).ondragenter = () => slot.classList.add('dragging')
+  input(id).ondragleave = input(id).ondrop = () => slot.classList.remove('dragging')
   input(id).onchange = async () => {
     const file = input(id).files?.[0]
     const replacingDemo = !get('samples').hidden
@@ -340,16 +375,16 @@ for (const [i, id] of ['source', 'target'].entries())
       // A user file must never be compared with a leftover synthetic export.
       files.fill(undefined)
       get('samples').hidden = true
-      get('sname').textContent = 'Original records'
-      get('tname').textContent = 'Migrated records'
-      get('projectName').textContent = 'Local session · No uploads'
+      showFile(0)
+      showFile(1)
+      get('projectName').textContent = introduction
     }
     discard()
     busy(true)
     files[i] = undefined
-    get(i ? 'tname' : 'sname').textContent = 'No valid export'
+    showFile(i, file ? 'Reading file…' : undefined)
     try {
-      if (!file) return
+      if (!file) return message('idle', 'Select both exports to continue.')
       const { names, rows } = await inspectExport(file)
       if (replacingDemo && JSON.stringify(names) !== JSON.stringify(project?.headers[i])) {
         project = undefined
@@ -360,25 +395,25 @@ for (const [i, id] of ['source', 'target'].entries())
           'Headers differ from this project. Choose the correct export or clear the session for new mappings.'
         )
       files[i] = file
-      get(i ? 'tname' : 'sname').textContent =
-        format(file) +
-        ' · ' +
-        names.length +
-        ' columns · ' +
-        (rows === undefined ? '' : rows.toLocaleString() + ' rows · ') +
-        file.size.toLocaleString() +
-        ' bytes'
+      const details = [format(file), names.length + ' columns']
+      if (rows !== undefined) details.push(rows.toLocaleString() + ' rows')
+      details.push(file.size.toLocaleString() + ' bytes')
+      showFile(i, details.join(' · '))
       if (!project && files[0] && files[1]) {
         project = defaults([await exportHeaders(files[0]), await exportHeaders(files[1])])
         render()
       }
-      message('idle', project ? 'Review and approve the mapping.' : 'Select the other export.')
+      message('idle', files[0] && files[1] ? 'Review and approve the mapping.' : 'Select the other export.')
     } catch (e) {
+      files[i] = undefined
+      input(id).value = ''
+      showFile(i, 'Could not use this export. Choose another file.')
       error(e)
     } finally {
       busy(false)
     }
   }
+}
 get('open').onclick = () => input('project').click()
 input('project').onchange = async () => {
   const file = input('project').files?.[0]
@@ -702,8 +737,7 @@ get('demo').onclick = () => {
   const pair = demo(10000)
   files[0] = pair[0]
   files[1] = pair[1]
-  get('sname').textContent = 'Demo · students.csv'
-  get('tname').textContent = 'Demo · learners.csv'
+  showDemoFiles()
   get('projectName').textContent = 'Wattle District Schools · Synthetic example'
   project = defaults(
     [
@@ -903,8 +937,7 @@ get('walkDemo').onclick = () => {
   project.fields[1].op = 'Uppercase'
   project.crosswalk = { headers: ['legacy', 'new'], source: [0], target: [1] }
   get('samples').hidden = get('sampleWalk').hidden = false
-  get('sname').textContent = 'Demo · students.csv'
-  get('tname').textContent = 'Demo · learners.csv'
+  showDemoFiles()
   get('projectName').textContent = 'Synthetic school example · One-to-one student ID translation'
   render()
   return start(true)
@@ -958,8 +991,7 @@ get('ruleDemo').onclick = () => {
   references.set(0, file)
   get('samples').hidden = get('sampleRelated').hidden = false
   get('sampleRelated').onclick = () => download('enrolments.csv', file)
-  get('sname').textContent = 'Demo · students.csv'
-  get('tname').textContent = 'Demo · learners.csv'
+  showDemoFiles()
   get('projectName').textContent =
     'Wattle District Schools · Identical exports with enrolment and balance issues'
   const names = ['student', 'status', 'campus', 'balance']

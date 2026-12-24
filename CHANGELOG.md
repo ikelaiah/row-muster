@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.1.0](https://github.com/ikelaiah/row-muster/releases/tag/v1.1.0) · Redesigned workspace and data privacy shield
+
+- Choose or drop the original and migrated files side by side in **Quick compare**. Follow the three steps to select exports, map fields and reconcile records.
+- Open the **Data privacy** shield to see how Row Muster uses files. It processes them locally in your browser without uploads, login, registration, analytics or training. The browser still requests app assets from the hosting site. Downloads are unencrypted.
+- Use the redesigned navigation, file requirements and keyboard controls on wide and narrow screens. The [user guide](https://github.com/ikelaiah/row-muster/blob/v1.1.0/docs/user-guide.md#data-privacy) includes updated screenshots.
+
+Open the [live app](https://ikelaiah.github.io/row-muster/) or verify **row-muster-1.1.0-static.zip** against the supplied SHA-256 checksum, extract it and [serve the complete folder locally](https://github.com/ikelaiah/row-muster/blob/v1.1.0/README.md#run-a-local-copy). For restricted data, use a reviewed copy in an approved environment.
+
+Existing projects, schemas and histories remain readable. The JSON result format stays at 1.0.0. **Check rerun** requires the same application and engine versions. Use [v1.0.0](https://github.com/ikelaiah/row-muster/releases/tag/v1.0.0) to verify results made with that release, or run the comparison again in v1.1.0 to establish a new baseline.
+
 ## [1.0.0](https://github.com/ikelaiah/row-muster/releases/tag/v1.0.0) · Stable migration assurance
 
 - Select **Check rerun** after a pair comparison, split or merge to compare it with earlier **JSON results**. Row Muster checks the input fingerprints, configuration, application and engine versions, ledgers and outcomes. Reproducing a failed or incomplete run preserves that outcome.
