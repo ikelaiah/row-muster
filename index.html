@@ -15,7 +15,7 @@
     <header>
       <div>
         <img src="/mark.svg" alt="" width="30" /><strong>Row Muster</strong
-        ><span>Account for every row.</span><small>Local session &nbsp; · &nbsp; v0.7.0</small>
+        ><span>Account for every row.</span><small>Local session &nbsp; · &nbsp; v0.8.0</small>
       </div>
     </header>
     <main>
@@ -120,22 +120,39 @@
           <div class="bar">
             <h2>Tables and scope</h2>
             <button id="openLineage">Record lineage</button>
-            <select aria-label="Import side" id="side">
+            <select aria-label="Import and export side" id="side">
               <option>Source</option>
               <option>Destination</option>
             </select>
-            <button id="catalogue">Import catalogue</button
-            ><input id="catalogueFile" type="file" accept=".csv,.json" hidden />
+            <select aria-label="SQL DDL dialect" id="ddlDialect">
+              <option value="">DDL dialect…</option>
+              <option value="Db2">Db2 SQL</option>
+              <option value="PostgreSQL">PostgreSQL</option>
+            </select>
+            <button id="catalogue">Import schema</button
+            ><input id="catalogueFile" type="file" accept=".csv,.json,.sql,.ddl" hidden />
             <button id="exports">Add exports</button
             ><input id="exportsFile" type="file" multiple accept=".csv,.parquet,.pq" hidden />
+            <button id="exportSchema" disabled>Export schema</button>
           </div>
           <details>
             <summary>Import formats and project storage</summary>
+            <p>
+              Import a Row Muster schema, a SQL Cartographer catalogue with table or view columns,
+              a Db2 column catalogue or INFORMATION_SCHEMA.COLUMNS. For .sql or .ddl files, first select
+              a dialect. Only CREATE TABLE and ALTER TABLE … ADD key constraints are supported.
+              SQL is read as text and never executed.
+            </p>
             <p>
               Choose a side, then import a UTF-8 CSV or JSON array with one entry per column. Required
               fields are table and column. Optional fields are schema, type, key, constraint, reference
               (schema.table.column) and rows (estimate). Column order must match the export. Other fields
               are ignored.
+            </p>
+            <p>
+              Export schema includes all objects on the selected side, even when filtered.
+              The JSON contains names, types, keys and estimated counts. It excludes data rows,
+              scope decisions and mappings. Treat schema files as sensitive.
             </p>
             <p>
               Import catalogues first. Add exports uses CSV or Parquet filenames as table names, including any
@@ -145,6 +162,7 @@
             <button id="template">Download sample catalogue</button>
           </details>
           <div id="counts"></div>
+          <p id="schemaCoverage"></p>
           <p id="inventoryMessage" role="status"></p>
           <div class="bar filters">
             <input
@@ -341,7 +359,9 @@
           <h2 id="metaTitle"></h2>
           <button id="closeMeta">Close</button>
         </div>
-        <p id="warnings"></p>
+        <p id="schemaInfo"></p>
+        <p id="warnings" role="status"></p>
+        <ul id="keyList"></ul>
         <div class="scroll">
           <table>
             <thead>

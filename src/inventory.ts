@@ -1,4 +1,5 @@
 import { check, checkHeaders, defaults, shape, validate, type Project } from './project'
+import { validateMetadata, type Metadata } from './metadata'
 
 export const scopes = ['Pending', 'In scope', 'Partial', 'Out of scope'] as const
 export const treatments = [
@@ -12,7 +13,14 @@ export const treatments = [
 ] as const
 export const sides = ['Source', 'Destination'] as const
 export type Side = (typeof sides)[number]
-export type Column = { name: string; type: string; key: string; constraint: string; reference: string }
+export type Column = {
+  name: string
+  type: string
+  key: string
+  constraint: string
+  reference: string
+  quoted?: boolean
+}
 export type Decision = {
   scope: (typeof scopes)[number]
   treatment: (typeof treatments)[number]
@@ -24,6 +32,7 @@ export type Decision = {
   at: string
 }
 export type Table = {
+  metadata?: Metadata
   side: Side
   name: string
   columns: Column[]
@@ -127,7 +136,15 @@ export function validateInventory(p: Inventory) {
   const ids = new Set<string>()
   const targets = new Map<string, Table>()
   for (const t of p.tables) {
-    shape(t, ['side', 'name', 'columns', 'rows', 'history', 'mapping'])
+    shape(t, [
+      'side',
+      'name',
+      'columns',
+      'rows',
+      'history',
+      'mapping',
+      ...(t?.metadata !== undefined ? ['metadata'] : [])
+    ])
     check(
       sides.includes(t.side) && label(t.name) && !ids.has(ref(t)),
       'Each table needs a unique name within its side.'
@@ -140,10 +157,22 @@ export function validateInventory(p: Inventory) {
       'Invalid columns, row estimate or decision history.'
     )
     for (const c of t.columns) {
-      shape(c, ['name', 'type', 'key', 'constraint', 'reference'])
-      check(Object.values(c).every(line), 'Invalid column metadata.')
+      shape(c, [
+        'name',
+        'type',
+        'key',
+        'constraint',
+        'reference',
+        ...(c?.quoted !== undefined ? ['quoted'] : [])
+      ])
+      check(
+        [c.name, c.type, c.key, c.constraint, c.reference].every(line) &&
+          (c.quoted === undefined || typeof c.quoted === 'boolean'),
+        'Invalid column metadata.'
+      )
     }
     checkHeaders(names(t))
+    if (t.metadata !== undefined) validateMetadata(t.metadata, t.name, names(t))
     if (t.side === 'Destination') {
       check(!t.history.length && !t.mapping, 'Only source tables may have decisions or mappings.')
       targets.set(t.name, t)

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0](https://github.com/ikelaiah/row-muster/releases/tag/v0.8.0) · Schema interoperability
+
+- Import Db2 and INFORMATION_SCHEMA column catalogues in database column order. Review types, nullability, keys and dependencies before binding exports.
+- Read selected Db2 and PostgreSQL CREATE TABLE and ALTER TABLE statements locally. Unsupported syntax stops the entire import. SQL is never executed.
+- Share one side of an inventory as versioned Row Muster schema JSON. Exchange table, view and column names with SQL Cartographer.
+- Review inferred relationships in **Details**. Confirmation records a metadata decision. Run a separate data check to verify the relationship.
+
+Open the [live app](https://ikelaiah.github.io/row-muster/) or extract **row-muster-0.8.0-static.zip** and serve the complete folder on localhost or HTTPS. The release includes a SHA-256 checksum. See the [schema guide](https://github.com/ikelaiah/row-muster/blob/v0.8.0/docs/user-guide.md#import-and-share-schemas) for supported formats and a sample SQL definition.
+
+Existing projects remain readable. Older versions may reject projects saved with the new schema metadata. Retain the original project when upgrading.
+
 ## [0.7.0](https://github.com/ikelaiah/row-muster/releases/tag/v0.7.0) · Larger exports
 
 - Compare flat Parquet and CSV files in any combination. Use Parquet in the inventory, crosswalks, related files and lineage checks.

@@ -58,6 +58,30 @@ nav button[aria-pressed='true'] {
   margin-top: 16px;
   gap: 14px;
 }
+#schemaCoverage,
+#schemaInfo {
+  font-size: 13px;
+  color: #435769;
+}
+#schemaCoverage:empty,
+#schemaInfo:empty,
+#keyList:empty {
+  display: none;
+}
+#keyList {
+  padding-left: 20px;
+  font-size: 14px;
+}
+#keyList li + li {
+  margin-top: 6px;
+}
+#keyList button {
+  margin-left: 6px;
+  padding: 4px 7px;
+}
+#metadata {
+  overflow-wrap: anywhere;
+}
 #counts div {
   font-size: 12px;
   color: #435769;

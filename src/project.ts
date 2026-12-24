@@ -113,14 +113,18 @@ export function codes(value: string): [string, string][] {
   return entries
 }
 
-export function shape(value: unknown, keys: string[]) {
+export function shape(
+  value: unknown,
+  keys: string[],
+  message = 'Unrecognised project structure. Open a Row Muster project, not a run report.'
+) {
   check(
     value &&
       typeof value === 'object' &&
       !Array.isArray(value) &&
       Object.keys(value).length === keys.length &&
       keys.every((key) => Object.hasOwn(value, key)),
-    'Unrecognised project structure. Open a Row Muster project, not a run report.'
+    message
   )
 }
 function safeText(value: string) {
@@ -269,7 +273,7 @@ export function args(p: Project, f: Field): string[] {
     check(second.length && third.length, 'Enter a comparison value and replacement.')
   return values
 }
-export const version = '0.7.0'
+export const version = '0.8.0'
 export const mapped = (p: Project) => p.fields.flatMap((f, i) => (f.target < 0 ? [] : [i]))
 
 export const businessKinds = [

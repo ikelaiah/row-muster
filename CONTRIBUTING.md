@@ -36,6 +36,8 @@ The suites use local preview servers and fictional data. They cover business che
 
 The benchmark checks the accounting before reporting timing. It records file sizes, platform, browser, DuckDB version, input shape, first and repeat runs, median and worst duration, sampled DuckDB bytes and expected and observed findings. On Windows it also samples the summed working sets of the isolated browser processes identified before each run. Shared pages can count more than once and processes started later can be missed. Keep these observations separate from DuckDB allocation samples and from any claim about hard memory limits.
 
+The schema checks run with `node tests/schema-unit.mjs` and, after a production build, `node tests/schema.mjs`. They cover the 800-table, 20,000-column catalogue, case and quoting rules, rejected SQL, portable schema round trips, SQL Cartographer catalogue fields and relationship review. Keep [the schema contract](docs/architecture.md#schema-interchange) and compatibility cases aligned when changing a field.
+
 ## Propose a change
 
 - Name branches `<type>/<scope>/<description>`, for example `fix/mapping/preserve-empty-text`.

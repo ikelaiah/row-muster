@@ -24,6 +24,32 @@ flowchart TD
 
 [The workspace](../src/workspace.ts) associates file handles and session results with inventory entries. [The comparison UI](../src/main.ts) invalidates stale results and requires review after configuration changes. Downloaded project files omit file handles, raw records and run results. Reopening requires matching headers and column order.
 
+## Schema interchange
+
+[Catalogue adapters](../src/catalogue.ts) read column rows from CSV and JSON. The [DDL reader](../src/ddl.ts) tokenises a restricted grammar locally, folds bare identifiers by dialect and preserves quoted identifiers. It discards comments and default values. It never sends imported statements to DuckDB. It reports syntax errors with the line and column of the unexpected token. The workspace validates all resulting tables together with the existing inventory before committing the import.
+
+The [schema document](../src/schema.ts) is UTF-8 JSON with `format` set to `row-muster/schema/1`. The document describes one side. The receiver selects which side to populate. The entire document is limited to 32 MiB. Future versions and unknown native fields fail validation. The project can still read older tables without the optional `metadata` and column `quoted` fields. Keep the original project to reopen it in earlier releases.
+
+| Field | Contract |
+| --- | --- |
+| `producer` | Application `name` and `version` of the writer. Re-export records the current writer. |
+| `objects[]` | Unique qualified `name`, `kind` (TABLE or VIEW), estimated `rows` or null, `origin`, `dialect`, `catalogue`, `schema`, local `object`, original SQL name `spelling`, `synonyms`, `warnings` and `keys`. Empty strings represent unavailable name components. Exports sort by qualified name using JavaScript string order. |
+| `columns[]` | Owning `table`, exact `name`, `quoted` flag, `type`, `normalisedType` and the column catalogue's `key`, `constraint` and `reference` text. Order within each table is binding order. Each object requires 1–256 distinct column names. |
+| `keys[]` | Optional name represented by an empty string when unnamed, `kind` (PRIMARY, UNIQUE or FOREIGN), ordered `columns`, `target`, ordered `references` and `evidence`. A foreign key pairs each local column with one referenced column by position. Other keys use an empty target and empty reference list. |
+
+The normalised type uses uppercase, collapsed whitespace and common aliases such as INT to INTEGER, NUMERIC to DECIMAL and CHARACTER VARYING to VARCHAR. The reader checks it against the supplied type. This label does not perform a data conversion. [Metadata validation](../src/metadata.ts) checks key membership and uniqueness. Missing foreign targets produce dependency warnings so catalogues can be loaded in parts. Inferred relationships require explicit confirmation and stay distinct from declared constraints.
+
+The same JSON is readable by [SQL Cartographer's catalogue reader](https://github.com/ikelaiah/sql-cartographer/blob/main/src/catalogue.ts) through its object and column fields. Its catalogue lookup normalises names, so review collisions involving quoted or case-sensitive names. A minimal unversioned input for Row Muster is shown below.
+
+```json
+{
+  "objects": [{ "name": "SCHOOL.CAMPUS", "kind": "TABLE", "synonyms": ["SITES"] }],
+  "columns": [{ "table": "SCHOOL.CAMPUS", "name": "ID" }]
+}
+```
+
+The common subset carries names, table or view kinds, synonyms and column membership. Only the native document retains all Row Muster metadata. Neither application needs the other installed.
+
 ## Comparison pipeline
 
 1. [The engine](../src/engine.ts) validates a copy of the project and checks input headers. It computes each fingerprint as SHA-256 over the concatenated binary SHA-256 digests of consecutive 4 MiB blocks. This differs from the ordinary whole-file SHA-256 used for release downloads.

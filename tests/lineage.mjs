@@ -57,7 +57,7 @@ try {
     )
   }
   const split = await run('Exceptions')
-  assert.equal(split.version, '0.7.0')
+  assert.equal(split.version, '0.8.0')
   assert.deepEqual(
     split.ledger.map((r) => r.total),
     [4, 3, 3]

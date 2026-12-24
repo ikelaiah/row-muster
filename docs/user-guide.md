@@ -19,7 +19,7 @@ Select **Run school demo**. The two exports each contain 10,000 synthetic record
 
 ### Work with Parquet and larger exports
 
-Select a flat, unencrypted `.parquet` or `.pq` file. Row Muster reads its schema and row count before comparison. The same formats work for inventory exports, crosswalks, related business-rule files and lineage links. Metadata catalogues still use CSV or JSON.
+Select a flat, unencrypted `.parquet` or `.pq` file. Row Muster reads its schema and row count before comparison. The same formats work for inventory exports, crosswalks, related business-rule files and lineage links. For database definitions, see [Import and share schemas](#import-and-share-schemas).
 
 - Use text for identifiers. DuckDB converts numeric, boolean, date and timezone-free time values to text before applying the mapping. A numeric identifier cannot recover zeros already lost during export. Use fixed-point decimals for money and **ISO date** for a native date. Choose text for timestamp comparisons that need an explicit timezone.
 - Native nulls stay null. **Both are null** also treats empty text as null. Nested structures, repeated fields, binary data, unsupported logical types, names differing only in case and footers over 32 MiB are rejected. Flatten or convert those columns first.
@@ -72,10 +72,51 @@ A blocking failure prevents a clean result. Warnings remain visible separately. 
 
 ![School migration inventory showing source and destination totals, scope decisions and table actions](images/inventory.png)
 
-1. Select **Migration inventory**. Choose a side, then **Add exports** or **Import catalogue**. New tables from Parquet include column types and the file row count. The catalogue accepts CSV or a JSON array with a row per column. Supply `table` and `column`. Optional fields are `schema`, `type`, `key`, `constraint`, `reference` and `rows`. Preserve export column order.
+1. Select **Migration inventory**. Choose a side, then **Add exports** or **Import schema**. New tables from Parquet include column types and the file row count. When you have both definitions and data, import definitions first.
 2. Under **Details**, review dependencies and bind the table export. Use **Scope** to record a decision, target, owner and reason. Partial scope uses an exact source exclusion. Use **Set scope** for a selection of tables.
 3. **Direct** and **Transformed** decisions with a single target support comparison. Use **Map** or **Review**. For **Split** and **Consolidated** decisions use **Lineage**. Returning to the inventory retains valid mapping edits in the session.
 4. **Export register** downloads the table register. **Save project** retains mapping definitions, views and decision history. You can also move a quick comparison into a new inventory with **Copy to inventory**.
+
+### Import and share schemas
+
+Choose **Source** or **Destination**. Use **Import schema** for a UTF-8 file up to 32 MiB. Imports add objects to the selected side. A duplicate on that side, invalid metadata or unsupported SQL leaves the inventory unchanged. Importing a schema does not bind data files or run a comparison.
+
+| Format | What to supply |
+| --- | --- |
+| Column catalogue | CSV or a JSON array with one row per column. Supply `table` and `column`. Optional fields include `schema`, `type`, `key`, `constraint`, `reference` (as `schema.table.column`) and `rows`. Use the sample under **Import formats and project storage**. |
+| Db2 | Export `TABSCHEMA`, `TABNAME`, `COLNAME`, `TYPENAME`, `COLNO`, `NULLS`, `LENGTH`, `SCALE` and `KEYSEQ` from the column catalogue. A joined `CARD` supplies a row estimate. Leave unavailable values blank. |
+| INFORMATION_SCHEMA | Export `TABLE_CATALOG`, `TABLE_SCHEMA`, `TABLE_NAME`, `COLUMN_NAME`, `DATA_TYPE`, `ORDINAL_POSITION` and `IS_NULLABLE`. Include character length, numeric precision and scale when available. A joined `TABLE_TYPE` distinguishes views. |
+| SQL Cartographer | A JSON catalogue with `objects` and `columns`. Supply at least one column for each table or view. Workspaces, diagram layouts and impact reports use different formats. |
+| Row Muster | A `.rowmuster-schema.json` file from **Export schema**. Use **Open project** for a saved migration instead. |
+
+Db2 column numbers start at zero. Standard ordinal positions start at one. Supply a unique position for every column of a table or leave all positions blank to keep file order. Bind data files with those exact column names in that order. Unknown fields in column-row catalogues are ignored. A table counts as typed when every column has a type. The coverage line counts bound files separately from classified and matched sources.
+
+#### Try a SQL definition
+
+Save the following fictional example as `district.sql`. Select **Db2 SQL** or **PostgreSQL**, then **Import schema**.
+
+```sql
+CREATE TABLE school.campus (
+  region CHAR(2), campus_id INTEGER,
+  PRIMARY KEY (region, campus_id)
+);
+CREATE TABLE school.student (
+  student_id VARCHAR(12) PRIMARY KEY,
+  region CHAR(2) NOT NULL, campus_id INTEGER NOT NULL
+);
+ALTER TABLE school.student ADD CONSTRAINT student_site
+  FOREIGN KEY (region, campus_id) REFERENCES school.campus (region, campus_id);
+```
+
+Open **Details** for the student table. The two foreign key columns appear together in order. Db2 folds unquoted names to uppercase and PostgreSQL to lowercase. Double quotes preserve case. Use the same qualification in declarations and references. Row Muster does not guess the current schema.
+
+The reader accepts `.sql` and `.ddl` files with simple scalar columns, nullability, primary, unique and foreign keys. Use semicolons between statements and declare a table before altering it. Literal defaults and current date or timestamp defaults are omitted with a warning. SQL is never executed. For views, custom types, generated columns, checks, indexes, referential actions or other unsupported clauses, supply a catalogue. Keep the original DDL for the full definitions.
+
+#### Review and share
+
+Use `reference_evidence` on a catalogue row to mark a reference as `declared`, `inferred` or `confirmed`. In **Details**, review an inferred relationship before choosing **Confirm relationship**. All target columns must exist on the same side. Confirmation records your judgement about the schema. Use **Reference exists** or a lineage check to test the data itself.
+
+**Export schema** includes every object on the chosen side, regardless of filters. It omits decisions, file bindings, mappings, comparison results and data rows. Names, estimated counts and constraint text can still be sensitive. Keep the original Row Muster JSON to retain type, key and evidence details when sharing with SQL Cartographer. See the [interchange contract](architecture.md#schema-interchange).
 
 ## Trace a split or merge
 

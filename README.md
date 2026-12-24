@@ -16,6 +16,7 @@ Choose **Mismatch** under **Investigate**, then **Inspect** student `0000025`. T
 
 | Question | Where to start |
 | --- | --- |
+| Can I plan a migration before the exports arrive? | **Import schema** reads Db2 and INFORMATION_SCHEMA catalogues, selected SQL DDL and schema JSON. |
 | Which tables are in scope, and who agreed to exclusions? | **Migration inventory** records decisions, owners, reasons and dependencies. |
 | Did one invoice become the right tuition and fee entries? | **Record lineage** traces splits and merges, checks relationships and reconciles group totals. |
 | Did a field get renamed, reformatted or assigned a new ID? | **Map fields** previews transformations and validates identifier crosswalks, including composite keys. |
@@ -27,6 +28,12 @@ Choose **Mismatch** under **Investigate**, then **Inspect** student `0000025`. T
 **Try rules demo** compares identical student files. The records match, but one student lacks a valid enrolment. The rules panel shows the evidence separately from the row counts.
 
 ![Business rule results with a missing enrolment, a balance warning and matching campus totals](docs/images/rules.png)
+
+## Share a schema
+
+In **Migration inventory**, choose **Source** or **Destination**, then **Import schema**. For SQL files, choose **Db2 SQL** or **PostgreSQL** first. Inspect the keys and warnings in **Details**. Choose **Export schema** to share all tables and views on that side without including data rows, decisions or mappings.
+
+[Supported catalogues and SQL example](docs/user-guide.md#import-and-share-schemas) · [Schema format and SQL Cartographer compatibility](docs/architecture.md#schema-interchange)
 
 ## Trace a split or merge
 

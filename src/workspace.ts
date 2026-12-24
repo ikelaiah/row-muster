@@ -29,6 +29,7 @@ import { exportHeaders, format } from './data'
 import { tableCandidates } from './mapping'
 import { demo } from './demo'
 import { download, json } from './export'
+import { schemaDocument } from './schema'
 
 const get = (id: string) => document.getElementById(id)!
 const input = (id: string) => get(id) as HTMLInputElement
@@ -107,11 +108,40 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
     if (!files.has(ref(t)) || !files.has('Destination/' + d.target)) return 'No export'
     return results.get(t.name) ?? 'Not run'
   }
+  const schemaSide = () => select('side').value as Side
+  function schemaAction() {
+    const side = schemaSide()
+    input('exportSchema').disabled = !model.tables.some((t) => t.side === side)
+    get('exportSchema').title = 'Export all ' + side.toLowerCase() + ' schema objects'
+  }
+  select('side').onchange = schemaAction
+  get('exportSchema').onclick = () => {
+    const side = schemaSide()
+    try {
+      const data = schemaDocument(model.tables, side)
+      json(side.toLowerCase() + '.rowmuster-schema.json', data)
+      message(
+        'Exported ' +
+          data.objects.length +
+          ' ' +
+          side.toLowerCase() +
+          ' objects. Keep schema metadata private.'
+      )
+    } catch (e) {
+      message(explain(e), true)
+    }
+  }
   function refresh() {
     changed(dirty)
+    schemaAction()
     const m = metrics(model.tables, model.lineage)
     const warnings = dependencies(model.tables)
     const src = model.tables.filter((t) => t.side === 'Source')
+    const typed = model.tables.filter((t) => t.columns.every((c) => c.type.trim())).length
+    const matched = src.filter((t) => status(t) === 'Matched').length
+    get('schemaCoverage').textContent = model.tables.length
+      ? `${model.tables.length} objects · ${typed} typed · ${files.size} exports bound · ${m.source - m.pending} sources classified · ${matched} sources matched`
+      : ''
     const summary = [
       ['Source', m.source],
       ['Destination', m.destination],
@@ -174,6 +204,7 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
       const caption = document.createElement('span')
       caption.textContent =
         t.side +
+        (t.metadata?.kind === 'VIEW' ? ' · View' : '') +
         (files.has(ref(t)) ? ' · ' + format(files.get(ref(t))!) + ' bound' : ' · No export') +
         (warnings.has(t) ? ' · Check references' : '')
       title.append(t.name, caption)
@@ -306,9 +337,58 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
       if (t.side === 'Source' && (ref(t) === id || 'Destination/' + current(t).target === id))
         results.delete(t.name)
   }
+  function showKeys(t: Table, warnings: string[]) {
+    const m = t.metadata
+    get('schemaInfo').textContent = m
+      ? [
+          m.kind,
+          m.origin,
+          m.dialect,
+          m.spelling,
+          m.synonyms.length ? 'Synonyms · ' + m.synonyms.join(', ') : ''
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : ''
+    get('warnings').textContent = [...(m?.warnings ?? []), ...warnings].join(' · ')
+    const list = get('keyList')
+    list.replaceChildren()
+    for (const key of m?.keys ?? []) {
+      const li = document.createElement('li')
+      const target = key.target ? ' → ' + key.target + ' (' + key.references.join(', ') + ')' : ''
+      li.textContent =
+        key.kind + ' ' + key.name + ' (' + key.columns.join(', ') + ')' + target + ' · ' + key.evidence
+      if (key.evidence === 'inferred') {
+        const confirm = button('Confirm relationship', () => {
+          try {
+            const candidate = model.tables.find((o) => o.side === t.side && o.name === key.target)
+            check(
+              candidate && key.references.every((c) => names(candidate).includes(c)),
+              'Import the referenced table and columns on this side before confirming.'
+            )
+            key.evidence = 'confirmed'
+            try {
+              validateInventory(model)
+            } catch (e) {
+              key.evidence = 'inferred'
+              throw e
+            }
+            changed()
+            refresh()
+            showKeys(t, dependencies(model.tables).get(t) ?? [])
+            get('closeMeta').focus()
+          } catch (e) {
+            get('warnings').textContent = explain(e)
+          }
+        })
+        li.append(confirm)
+      }
+      list.append(li)
+    }
+  }
   function details(t: Table, warnings: string[]) {
     get('metaTitle').textContent = t.side + ' · ' + t.name
-    get('warnings').textContent = warnings.join(' · ')
+    showKeys(t, warnings)
     get('columns').replaceChildren()
     for (const c of t.columns)
       row('columns', [c.name, c.type || '—', c.key || '—', c.constraint || '—', c.reference || '—'])
@@ -549,15 +629,21 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
         const { added, bindings } =
           id === 'exports'
             ? await exportsByName(side, chosen, model.tables)
-            : { added: await catalogue(side, chosen[0]), bindings: new Map<string, File>() }
+            : {
+                added: await catalogue(side, chosen[0], select('ddlDialect').value),
+                bindings: new Map<string, File>()
+              }
         const candidate = validateInventory({ ...model, tables: [...model.tables, ...added] })
         model = candidate
         for (const [key, file] of bindings) bind(key, file)
         if (added.length) changed()
         resetFilters()
-        message(
-          `${added.length} tables added · ${bindings.size} exports bound. Review the new source decisions.`
-        )
+        const warnings = added.filter((t) => t.metadata?.warnings.length).length
+        const summary =
+          id === 'exports'
+            ? 'Bound exports · ' + bindings.size
+            : 'Imported ' + side.toLowerCase() + ' objects · ' + added.length
+        message(summary + (warnings ? ' · Import warnings · ' + warnings + '. Review Details.' : ''))
       } catch (e) {
         message(explain(e) + ' Nothing imported.', true)
       } finally {
