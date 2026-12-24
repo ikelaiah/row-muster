@@ -15,7 +15,7 @@
     <header>
       <div>
         <img src="/mark.svg" alt="" width="30" /><strong>Row Muster</strong
-        ><span>Account for every row.</span><small>Local session &nbsp; · &nbsp; v0.5.0</small>
+        ><span>Account for every row.</span><small>Local session &nbsp; · &nbsp; v0.6.0</small>
       </div>
     </header>
     <main>
@@ -28,7 +28,86 @@
       <nav aria-label="Workspace">
         <button id="showQuick" aria-pressed="true">Quick compare</button>
         <button id="showInventory" aria-pressed="false">Migration inventory</button>
+        <button id="showHistory" aria-haspopup="dialog">Run history</button>
       </nav>
+      <dialog id="rehearsals" aria-labelledby="historyTitle">
+        <fieldset id="historyControls">
+          <div class="bar">
+            <h2 id="historyTitle">Rehearsal history</h2>
+            <button id="historyDemo">Try four rehearsals</button>
+            <button id="openHistory">Open history</button>
+            <input id="historyFile" type="file" hidden accept=".json" aria-label="History file" />
+            <button id="saveHistory">Save history</button>
+            <button id="clearHistory">Clear history</button>
+            <button id="closeHistory">Close</button>
+          </div>
+          <p>Record completed comparisons of the same data mapping or lineage plan.
+            History stays in this tab until you save a separate file. It contains sensitive keys,
+            finding values, fingerprints and review notes. Save before reloading.</p>
+          <form id="captureForm" hidden>
+            <div class="bar">
+              <label>Migration series <input id="seriesName" required maxlength="160" placeholder="e.g. School records" /></label>
+              <label>Rehearsal name <input id="runName" required maxlength="120" /></label>
+              <button id="captureRun">Record rehearsal</button>
+            </div>
+            <p id="runDescription"></p>
+          </form>
+          <p role="status" id="historyStatus"></p>
+          <div id="historyView" hidden>
+            <div class="bar">
+              <h2 id="seriesTitle"></h2>
+              <button id="changesCsv">Changes CSV</button>
+              <button id="changesHtml">Printable report</button>
+            </div>
+            <div class="bar">
+              <label>Baseline <select id="baselineRun"></select></label>
+              <label>Current rehearsal <select id="currentRun"></select></label>
+            </div>
+            <div id="runSummary"></div>
+            <details>
+              <summary>Check coverage and fingerprints</summary>
+              <div class="scroll" tabindex="0" role="region" aria-label="Run evidence">
+                <table>
+                  <thead><tr><th>Check or input</th><th>Baseline</th><th>Current</th></tr></thead>
+                  <tbody id="runEvidence"></tbody>
+                </table>
+              </div>
+            </details>
+            <div id="changeCounts"></div>
+            <p>Counts refer to findings, not records. An unassessed finding lacks comparable evidence.
+              Review decisions never change verification results. Reports include all findings and decisions
+              through the selected rehearsal, regardless of filters.</p>
+            <div class="bar">
+              <label>Change <select id="changeFilter"></select></label>
+              <label>Search findings <input type="search" id="changeSearch" placeholder="Key, field or check" /></label>
+              <button id="changePrev">Previous</button><button id="changeNext">Next</button>
+              <span id="changePage" role="status"></span>
+            </div>
+            <div class="scroll" tabindex="0" role="region" aria-label="Rehearsal findings">
+              <table>
+                <thead><tr><th>Change</th><th>Business key</th><th>Finding</th><th>Last decision</th><th>Evidence</th></tr></thead>
+                <tbody id="changeRows"></tbody>
+              </table>
+            </div>
+          </div>
+        </fieldset>
+      </dialog>
+      <dialog id="review" aria-labelledby="reviewTitle">
+        <div class="bar"><h2 id="reviewTitle">Finding history</h2>
+          <form method="dialog"><button id="closeReview">Close</button></form>
+        </div>
+        <p id="reviewFinding"></p>
+        <ol id="reviewLog"></ol>
+        <form id="reviewForm">
+          <div class="bar">
+            <label>Decision <select id="reviewDecision"></select></label>
+            <label>Reviewer <input id="reviewOwner" required maxlength="120" /></label>
+          </div>
+          <label>Reason or reference <input id="reviewReason" required maxlength="1000" /></label>
+          <button id="recordReview">Record decision</button>
+        </form>
+        <p id="reviewStatus" role="status"></p>
+      </dialog>
       <div id="inventory" hidden>
         <div class="bar project-line">
           <label>Project name <input id="migrationName" maxlength="160" /></label>
@@ -169,6 +248,7 @@
         <div id="lineageResults" hidden>
           <div class="bar">
             <h2>Record accounting</h2>
+            <button id="rememberLineage">Record rehearsal</button>
             <button id="lineageHtml">HTML report</button><button id="lineageJson">JSON results</button
             ><button id="lineageCsv">Evidence CSV</button>
           </div>
@@ -574,6 +654,7 @@
           <section>
             <div class="bar">
               <h2><b>03</b> Reconciliation</h2>
+              <button id="rememberRun">Record rehearsal</button>
               <button id="html">HTML report</button><button id="json">JSON results</button
               ><button id="csv">Exceptions CSV</button>
             </div>

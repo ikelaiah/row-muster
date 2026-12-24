@@ -1,0 +1,91 @@
+#rehearsals {
+  width: min(1160px, 96vw);
+}
+#rehearsals .bar,
+#reviewForm .bar {
+  margin: 16px 0 10px;
+}
+#historyControls > .bar:first-child {
+  margin-top: 0;
+}
+#rehearsals .bar > *,
+#review .bar > *,
+#reviewLog {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+#historyView,
+#reviewForm {
+  border-top: 1px solid #cddce0;
+  margin-top: 14px;
+}
+#historyView details {
+  margin-top: 12px;
+}
+#changeCounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+#changeCounts div {
+  padding: 9px 12px;
+  border-radius: 6px;
+  background: #edf3f7;
+  font-size: 13px;
+}
+#changeCounts strong {
+  font-size: 21px;
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+#changeRows td:first-child {
+  font-weight: 650;
+  white-space: nowrap;
+}
+#changeRows td:nth-child(3),
+#runEvidence td {
+  white-space: pre-line;
+  min-width: 14rem;
+}
+#historyStatus.problem,
+#changeRows [data-state='Unassessed'] td:first-child {
+  color: #963708;
+}
+#changeRows [data-state='Resolved'] td:first-child {
+  color: #006355;
+}
+#captureRun,
+#recordReview {
+  background: #056b62;
+  color: white;
+  border-color: transparent;
+}
+#reviewReason {
+  display: block;
+  width: 100%;
+  margin: 4px 0 14px;
+}
+#reviewLog li {
+  margin: 12px 0;
+  white-space: pre-wrap;
+}
+#reviewLog {
+  max-height: 42vh;
+  overflow-y: auto;
+}
+#review {
+  width: min(760px, 96vw);
+}
+@media (max-width: 650px) {
+  nav {
+    flex-wrap: wrap;
+  }
+  #rehearsals label,
+  #rehearsals select,
+  #rehearsals input {
+    width: 100%;
+    display: block;
+  }
+}

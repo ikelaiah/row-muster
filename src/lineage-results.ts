@@ -1,3 +1,4 @@
+import { openHistory } from './history-view'
 import { csvLine } from './project'
 import { download, json } from './export'
 import { limit, type Row } from './engine'
@@ -73,6 +74,7 @@ async function csv(run: LineageRun) {
 }
 
 export function clearResults() {
+  get('rememberLineage').onclick = null
   get('lineageResults').hidden = true
   get('traceCaption').textContent = ''
   for (const id of ['traceRows', 'lineageLedger']) get(id).replaceChildren()
@@ -174,6 +176,7 @@ export function showLineage(run: LineageRun, alive: () => boolean, lock: (on: bo
   get('tracePrev').onclick = () => page(offset - limit)
   get('traceNext').onclick = () => page(offset + limit)
   get('lineageJson').onclick = () => json('lineage-results.json', r)
+  get('rememberLineage').onclick = () => openHistory(run)
   get('lineageHtml').onclick = () => html(run)
   get('lineageCsv').onclick = async () => {
     lock(true)

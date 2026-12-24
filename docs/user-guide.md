@@ -103,6 +103,36 @@ Each physical row has one disposition. Source and destination totals can legitim
 
 Lineage uses original text and exact decimal amounts. It checks the selected relationship and values only. Run other transformations and business rules separately. Many-to-many graphs and chains across successive migrations are outside this version.
 
+## Compare rehearsals
+
+1. Finish a quick comparison, an inventory pair or a split or merge plan. Choose **Record rehearsal** in the results before changing the setup. Give the series and rehearsal meaningful names. Record each completed run once, in time order.
+2. Repeat with the next exports. Keep the same logical table pair or lineage plan. In Quick compare you are responsible for keeping unrelated exports in separate series, even when their columns match. Save and clear the current history to start another series.
+3. Open **Run history**. Select a current rehearsal and any earlier baseline. Expand **Check coverage and fingerprints** to see the input fingerprints in run order, the check settings fingerprints and any checks that changed or could not run. Read both run summaries even if the list is empty.
+4. Filter by change or search for a key, check or field. **Review** shows observations across the whole series. Select the run where the finding occurred to add a decision with a reviewer and reason. Later decisions append to the log. Accepting an exception leaves the evidence and reconciliation outcome intact. Reviewer names are self-reported.
+5. **Changes CSV** and **Printable report** export the full comparison, including decisions for those findings through the selected run. Open the HTML file locally to print. Filters only affect the on-screen list.
+
+### Interpret the changes
+
+The unit is a finding. One key can have several mismatched fields or failed rules. Repeated evidence for the same issue is grouped with its multiplicity preserved.
+
+| Change | Interpretation |
+| --- | --- |
+| New | First observation or a finding absent from a comparable baseline. |
+| Recurring | Same key, check, issue and evidence. |
+| Changed | The same issue has different evidence. |
+| Resolved | The current run verified the key against the same check and the issue is absent. |
+| Reintroduced | A finding returned after a verified pass, including a pass between selected runs. |
+| Unassessed | Evidence is insufficient. Examples include a missing key, a removed rule, a changed tolerance or an unbound related export. |
+| Out of scope | A previously affected key is now explicitly excluded. |
+
+An unresolved finding stays visible through gaps in verification. For example, **Run history → Try four rehearsals** shows an enrolment issue for student `002`. Rehearsal 03 has matching student records but lacks the enrolment export. Compare it with 04 to see that issue resolved. Removing a record from both exports provides no positive check for that key.
+
+### Save and reopen history
+
+**Save history** downloads a separate `rehearsals.rowmuster-run.json` file. Use **Open history** to resume before recording the next run. A series must fit within 32 MiB. Larger histories are rejected in full. Project saves and ordinary JSON result reports cannot restore history. Keep the project, original exports and detailed run reports if you need to repeat a run.
+
+History includes business keys, selected failing values, input fingerprints and reviewer notes. Treat the file and comparison reports as sensitive. The checksum helps catch accidental changes. Anyone with the file can edit it and recalculate the checksum. Use your organisation’s approved controls for formal sign-off. Closing or reloading the tab discards unsaved history.
+
 ## Read and retain evidence
 
 Matched and mismatched records each consume a source and a destination row. Missing rows appear only on the source side. Unexpected rows and excess copies appear on the destination side. Unresolved rows need investigation, including conflicting copies, invalid input and ambiguous links. Intentional exclusions are counted separately. The totals should account for each export independently.

@@ -22,6 +22,7 @@ Choose **Mismatch** under **Investigate**, then **Inspect** student `0000025`. T
 | Are zeros disappearing or amounts losing precision? | **Advanced profiling** compares column distributions and highlights risks to investigate. |
 | Does every active student have a valid enrolment? | **Business rules** checks each applicable record against a related export. |
 | Which records explain the difference? | **Investigate** shows source, expected and destination values. Export the exceptions for follow-up. |
+| Which problems came back after a fix? | **Run history** compares rehearsals, tracks changed evidence and records review decisions. |
 
 **Try rules demo** compares identical student files. The records match, but one student lacks a valid enrolment. The rules panel shows the evidence separately from the row counts.
 
@@ -34,6 +35,14 @@ In v0.5.0, choose **Migration inventory → Load lineage demo**. Approve the inv
 ![A split invoice with equal totals and a fee assigned to another student](docs/images/lineage.png)
 
 [Configure record lineage](docs/user-guide.md#trace-a-split-or-merge)
+
+## Compare migration rehearsals
+
+Choose **Run history → Try four rehearsals**. The first two runs each have four findings. Student `003` is back, student `004` is now missing and the campus error for `002` has changed. Choose **Review** to follow the evidence. In rehearsal 03 the enrolment file is missing. The outstanding check stays unassessed until rehearsal 04 supplies evidence.
+
+![Comparison of two school rehearsals showing new, recurring, changed and resolved findings](docs/images/history.png)
+
+[Record and compare your own rehearsals](docs/user-guide.md#compare-rehearsals)
 
 ## Run a local copy
 
@@ -49,7 +58,7 @@ Open [localhost:8080](http://localhost:8080/) in a current desktop Chromium brow
 
 Row Muster runs in your browser. It reads selected files locally and has no application server, account system or analytics. The hosted site downloads application assets from GitHub Pages. For sensitive work, use a reviewed local build in an approved environment.
 
-Save your project before closing the tab. Project files keep definitions and settings. Rebind CSV files when reopening them. Reports can reveal schema names, business rules and fingerprints. Exception CSVs include record values.
+Save your project before closing the tab. Project files keep definitions and settings. Rebind CSV files when reopening them. Reports can reveal schema names, business rules and fingerprints. Exception CSVs include record values. Save rehearsal history separately and protect it as sensitive data. History and change reports contain finding evidence and reviewer notes.
 
 Quick compare checks one table pair. Lineage plans check one-to-many splits and many-to-one merges using explicit keys, link limits and selected values. Many-to-many flows and chained transformations require separate verification. Large exports must fit in browser memory. A successful comparison covers only the supplied data, configured mappings and checks.
 

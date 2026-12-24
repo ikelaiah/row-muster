@@ -41,6 +41,16 @@ An optional `lineage` array in a migration project stores named plans. [Inventor
 
 One group contains one anchor and the contributing rows from each member table. Group checks use the declared cardinality bounds, a common exact value and an optional decimal sum across all members. Partial source exclusions are accounted for separately. The engine checks the physical input and output counts for each table before returning results. [The investigator](../src/lineage-results.ts) pages data rows and link entries together while keeping their counts separate. The evidence CSV carries the full selected detail. Summary reports omit record values.
 
+## Rehearsal history
+
+[Capture](../src/capture.ts) reads completed results only when requested. It groups evidence by check, exact key tuple and finding category, including the affected field for mismatches. It sorts repeated observations without removing copies. Rule failures use within-run ordinals to recover the original key. Group and relationship checks use their group or pair identities. Renaming a rule changes its identity, so rule names must be unique within a recorded comparison.
+
+[History](../src/history.ts) keeps one chronological series per `row-muster-run/1` document. Each snapshot contains version, engine, time, input fingerprints, outcome, check signatures, finding evidence and positive pass or exclusion evidence for previously observed keys. SHA-256 signatures cover the relevant configuration with object keys sorted. Input fingerprints can differ between rehearsals. Changes to the comparison mapping, rule definition or lineage plan prevent the corresponding checks from silently clearing earlier findings.
+
+Pass evidence is collected against known findings when the run is recorded. Open the earlier history before appending a run. Independent histories cannot be merged from exception lists alone. Absent records, skipped checks and incomplete coverage cannot demonstrate resolution. Decisions reference an observed finding and run, outside the snapshot. They never modify the result.
+
+The UI validates the complete history structure, chronological order, references and checksum before replacing the session. The checksum is SHA-256 of the UTF-8 JSON serialization of the book. It provides no authentication. History is memory-only until downloaded. The project formats are unchanged.
+
 ## Resource limits and privacy
 
 The worker uses an in-memory database with a 1,200 MB DuckDB memory limit, a disabled temporary directory and extension autoloading disabled. Browser, UI and WebAssembly allocations add overhead. Batching limits intermediate comparisons, while staged data, high-cardinality histograms and large failure sets still require memory. CSV downloads also need room for the resulting Blob.

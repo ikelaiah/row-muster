@@ -1,6 +1,7 @@
 import type { AsyncDuckDBConnection } from '@duckdb/duckdb-wasm'
 import { acrossExports, csvLine, needsFile, type BusinessRule, type Project } from './project'
 import type { Row } from './engine'
+import { keys } from './plan'
 
 export function explain(p: Project, r: BusinessRule) {
   const s = r.settings,
@@ -48,7 +49,7 @@ const date = (x: string) =>
 const present = (x: string) => `(${x} is not null and trim(${x})<>'')`
 
 // Compare the union of groups. Missing sides and invalid amounts cannot count as zero.
-function groupCheck(p: Project, r: BusinessRule) {
+function groupCheck(p: Project, r: BusinessRule, history = false) {
   const s = r.settings,
     totals = r.kind === 'Group totals'
   function groups(side: number) {
@@ -61,7 +62,8 @@ function groupCheck(p: Project, r: BusinessRule) {
   const valid = totals ? 'abs(a.n-b.n)<=cast(? as decimal(18,2))' : present('partner') + ' and a.n=b.n'
   return `with a as (${groups(0)}), b as (${groups(1)})
    select null,k,concat(${totals ? "''" : "coalesce(partner,'(null)'),' · '"},'source ',coalesce(a.n::varchar,'missing or invalid'),', destination ',coalesce(b.n::varchar,'missing or invalid')),
-   ${present('k')} and ${valid} from a full join b using(k${totals ? '' : ',partner'})`
+   ${present('k')} and ${valid}${history ? ' as ok,k as id0' + (totals ? '' : ',partner as id1') : ''}
+   from a full join b using(k${totals ? '' : ',partner'})`
 }
 
 export interface Reference {
@@ -114,14 +116,43 @@ function rowCheck(p: Project, r: BusinessRule, i: number, ref?: Reference) {
       break
     }
   }
+  const scope = ruleScope(r, args)
+  return {
+    sql: `select ordinal,${x},${detail},${ok} from ${rawTable(p, r.side)} ${join} where ${scope}`,
+    args
+  }
+}
+
+function ruleScope(r: BusinessRule, args: string[]) {
   let scope = r.kind === 'Exclusion cutoff' ? 'omitted' : 'not omitted'
   if (r.when >= 0) {
     scope += ' and c' + r.when + '=?'
     args.push(r.equals)
   }
-  return {
-    sql: `select ordinal,${x},${detail},${ok} from ${rawTable(p, r.side)} ${join} where ${scope}`,
-    args
+  return scope
+}
+
+// Ordinals locate rows only within this run. Return business keys for comparison across runs.
+export async function* ruleEvidence(con: AsyncDuckDBConnection, p: Project, i: number) {
+  const r = p.rules![i]
+  const args: string[] = []
+  let sql: string
+  if (acrossExports(r.kind)) {
+    if (r.kind === 'Group totals') args.push(r.settings.tolerance)
+    sql = `with results(ordinal,observed,detail,ok,id0${r.kind === 'Group totals' ? '' : ',id1'})
+      as (${groupCheck(p, r, true)}) select * from results`
+  } else {
+    const ids = keys(p).map((key, j) => 'r' + key + ' as id' + j)
+    sql = `select ${ids.join(',')},rule_id is null as ok,observed,detail
+      from ${rawTable(p, r.side)} left join (select * from violations where rule_id=${i}) using(ordinal)
+      where ${ruleScope(r, args)}`
+  }
+  const statement = await con.prepare(sql)
+  try {
+    const reader = await statement.send(...args)
+    for await (const batch of reader) for (const row of batch) yield row.toJSON() as Row
+  } finally {
+    await statement.close()
   }
 }
 export interface RuleResult {

@@ -1,0 +1,133 @@
+import { chromium } from 'playwright'
+import { preview } from 'vite'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { readHistory } from '../src/history.ts'
+
+const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+const origin = server.resolvedUrls.local[0]
+let browser
+try {
+  browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge' })
+  const p = await browser.newPage()
+  const errors = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  p.on('console', (m) => {
+    if (['error', 'warning'].includes(m.type())) errors.push(m.text())
+  })
+  await p.context().route('**/*', (route) => {
+    const req = route.request()
+    if (req.url().startsWith(origin) && req.method() === 'GET') return route.continue()
+    errors.push(req.url())
+    return route.abort()
+  })
+  const el = (id) => p.locator('#' + id)
+  const text = (id) => el(id).innerText()
+  const click = (id) => el(id).click()
+  const file = (name, body) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(body) })
+  async function save(id) {
+    const event = p.waitForEvent('download')
+    await click(id)
+    return readFile(await (await event).path(), 'utf8')
+  }
+  async function capture(button = 'rememberRun') {
+    await click(button)
+    if (await el('seriesName').isEnabled()) await el('seriesName').fill('School')
+    await click('captureRun')
+    await p.waitForFunction(() => !document.querySelector('#historyControls').disabled)
+    assert.ok(await el('captureRun').isHidden(), await text('historyStatus'))
+  }
+  await p.goto(origin)
+  assert.equal(await el('showHistory').count(), 1)
+  await el('showHistory').focus()
+  await p.keyboard.press('Enter')
+  await click('historyDemo')
+  await p.waitForFunction(() => !document.querySelector('#historyControls').disabled, null, {
+    timeout: 120000
+  })
+  assert.equal(await el('currentRun').locator('option').count(), 4, await text('historyStatus'))
+  assert.match(await text('changeRows'), /Recurring/)
+  assert.match(await text('changeRows'), /Changed/)
+  assert.match(await text('changeRows'), /Resolved/)
+  assert.match(await text('changeRows'), /New/)
+  for (const width of [320, 768, 1280]) {
+    await p.setViewportSize({ width, height: 900 })
+    assert.ok(await el('rehearsals').evaluate((e) => e.scrollWidth <= e.clientWidth + 1))
+    if (process.env.SCREENSHOTS) await p.screenshot({ path: '../../work/history-' + width + '.png' })
+  }
+  await el('changeRows').locator('button').first().click()
+  await el('reviewOwner').fill('Casey')
+  await el('reviewReason').fill('Review <script> with team')
+  await click('recordReview')
+  assert.match(await text('reviewLog'), /Casey/)
+  await click('closeReview')
+  const csv = await save('changesCsv')
+  assert.match(csv, /Casey/)
+  assert.match(csv, /Recurring/)
+  const html = await save('changesHtml')
+  assert.doesNotMatch(html, /<script>/)
+  assert.match(html, /&lt;script&gt;/)
+  assert.match(html, /Rehearsal 02/)
+  await el('currentRun').selectOption('2')
+  assert.match(await text('changeRows'), /Unassessed/)
+  await el('currentRun').selectOption('3')
+  await el('baselineRun').selectOption('2')
+  assert.match(await text('changeRows'), /Resolved/)
+  const archive = await save('saveHistory')
+  assert.equal((await readHistory(archive)).decisions.length, 1)
+  await p.reload()
+  await click('showHistory')
+  await el('historyFile').setInputFiles(file('runs.json', archive))
+  await el('currentRun').waitFor()
+  assert.equal(await el('currentRun').locator('option').count(), 4)
+  await el('historyFile').setInputFiles(file('bad.json', archive.replace('Casey', 'Alex')))
+  await p.waitForSelector('#historyStatus.problem')
+  assert.equal(await el('currentRun').locator('option').count(), 4)
+  console.log('School rehearsals, decisions, reports, privacy and import passed')
+  await p.reload()
+  await click('ruleDemo')
+  await capture()
+  assert.match(await text('changeRows'), /002/)
+  await click('closeHistory')
+  await click('rule0-remove')
+  await el('approve').check()
+  await click('run')
+  await capture()
+  assert.match(await text('changeRows'), /Check removed/)
+  assert.match(await text('changeRows'), /Recurring/)
+  assert.doesNotMatch(await text('changeRows'), /Resolved/)
+  await click('closeHistory')
+  const changed =
+    'student,status,campus,balance\n004,Active,East,-1.00\n003,Inactive,West,0.00\n002,Active,East,12.50\n001,Active,East,21.00\n'
+  const original = changed.replace('002,Active,East', '002,Active,West')
+  await el('source').setInputFiles(file('students.csv', original))
+  await p.waitForSelector('#setup:enabled')
+  await el('target').setInputFiles(file('learners.csv', changed))
+  await p.waitForSelector('#setup:enabled')
+  await el('approve').check()
+  await click('run')
+  await capture()
+  assert.match(await text('changeRows'), /Group totals/)
+  assert.match(await text('changeRows'), /Recurring/)
+  await el('changeSearch').fill('West')
+  assert.equal(await el('changeRows').locator('tr').count(), 1)
+  const grouped = await readHistory(await save('saveHistory'))
+  assert.equal(grouped.runs[2].findings.filter((f) => f.category === 'Group totals').length, 2)
+  await p.reload()
+  await click('walkDemo')
+  await capture()
+  const links = (await readHistory(await save('saveHistory'))).runs[0].findings
+  assert.ok(links.some((f) => f.check === 'Crosswalk' && f.evidence.length === 2))
+  await p.reload()
+  await click('showInventory')
+  await click('lineageDemo')
+  await el('approveLineage').check()
+  await click('runLineage')
+  await capture('rememberLineage')
+  assert.equal((await readHistory(await save('saveHistory'))).runs[0].findings.length, 6)
+  console.log('Disabled rules, crosswalk multiplicity and split capture passed')
+  assert.deepEqual(errors, [])
+} finally {
+  await browser?.close()
+  await server.close()
+}

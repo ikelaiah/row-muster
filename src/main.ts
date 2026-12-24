@@ -1,4 +1,5 @@
 import './inventory.css'
+import { hasHistory, openHistory } from './history-view'
 import { editor, showRules, showProfiles, ruleSummary } from './quality'
 import { profileOnly } from './engine'
 import { ruleCsv } from './export'
@@ -134,6 +135,7 @@ function busy(on: boolean) {
   input('open').disabled = input('clear').disabled = on
   get('inventory').inert = on
   input('showQuick').disabled =
+    input('showHistory').disabled =
     input('showInventory').disabled =
     input('newMigration').disabled =
     input('returnToInventory').disabled =
@@ -308,8 +310,8 @@ function reset() {
 }
 get('clear').onclick = () => {
   if (
-    (linked || inventory.dirty) &&
-    !confirm('Clear all unsaved inventory changes and local comparisons?')
+    (linked || inventory.dirty || hasHistory()) &&
+    !confirm('Clear unsaved inventory changes, local comparisons and rehearsal history?')
   )
     return
   location.reload()
@@ -512,6 +514,7 @@ input('search').oninput = () => page()
 get('next').onclick = () => page(offset + limit)
 get('prev').onclick = () => page(offset - limit)
 get('json').onclick = () => json('results.json', result!.report)
+get('rememberRun').onclick = () => openHistory(result)
 get('html').onclick = () => html(result!.report)
 get('csv').onclick = () => exportFailures(false)
 get('ruleCsv').onclick = () => exportFailures(true)

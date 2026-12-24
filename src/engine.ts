@@ -1,4 +1,4 @@
-import { evaluate, failures, type Reference } from './rules'
+import { evaluate, failures, rawTable, ruleEvidence, type Reference } from './rules'
 import { analyse } from './profiling'
 import { needsFile } from './project'
 import type { Decision } from './inventory'
@@ -198,6 +198,15 @@ function investigator(con: Connection, p: Project) {
   const searchable = p.crosswalk ? [...ids, ...keys(p).map((i) => 'original' + i)] : ids
   const order = ' order by ' + [...searchable, 'status', 'sc', 'tc'].join(',')
   return {
+    async *coverage(side: 0 | 1) {
+      const reader = await con.send(`select ${ids.join(',')},omitted from ${rawTable(p, side)}`)
+      for await (const batch of reader) for (const row of batch) yield row.toJSON() as Row
+    },
+    ruleEvidence: (index: number) => ruleEvidence(con, p, index),
+    async *validLinks() {
+      const reader = await con.send("select * from links where issue=''")
+      for await (const batch of reader) for (const row of batch) yield row.toJSON() as Row
+    },
     async page(category: string, search: string, offset: number) {
       if (!categories.includes(category)) category = ''
       const condition =

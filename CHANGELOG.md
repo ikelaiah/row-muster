@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.6.0](https://github.com/ikelaiah/row-muster/releases/tag/v0.6.0) · Rehearsal history
+
+- Record completed comparisons and lineage plans in a separate local history. Compare any earlier baseline with the selected rehearsal.
+- Track new, recurring, changed, resolved, reintroduced, unassessed and out-of-scope findings. Inspect evidence, coverage and input fingerprints.
+- Record reviewer decisions and export a CSV or printable HTML comparison. History and reports contain sensitive data.
+- Try **Run history → Try four rehearsals** to see why a missing enrolment export keeps a finding open.
+
+Open the [live app](https://ikelaiah.github.io/row-muster/) or extract **row-muster-0.6.0-static.zip** and serve it on localhost or HTTPS. The release includes a SHA-256 checksum. See the [rehearsal guide](https://github.com/ikelaiah/row-muster/blob/v0.6.0/docs/user-guide.md#compare-rehearsals) for setup and examples.
+
+Existing projects remain compatible. Histories are limited to 32 MiB per series. Save history separately before closing the tab. Reviewer decisions are self-reported and leave verification results unchanged.
+
 ## [0.5.0](https://github.com/ikelaiah/row-muster/releases/tag/v0.5.0) · Record lineage
 
 - Run split and merge plans in the migration inventory. Follow a record through one or more tables using composite keys, a link CSV or both.
