@@ -1,3 +1,4 @@
+import { waitForJob } from './jobs'
 import './lineage.css'
 import {
   current,
@@ -410,19 +411,17 @@ export function lineageEditor(
     clear()
     lock(true)
     get('stopLineage').hidden = false
+    get('stopLineage').focus()
     try {
       const index = keep()
       load(original, true)
       note('Starting the local engine…')
-      run = await Promise.race([
+      run = await waitForJob(
+        job.signal,
         reconcileLineage(model(), index, files, links, job.signal, (step) => {
           if (!job.signal.aborted) note(step + '…')
-        }),
-        new Promise<never>((_, reject) =>
-          job.signal.addEventListener('abort', () => reject(job.signal.reason), { once: true })
-        )
-      ])
-      job.signal.throwIfAborted()
+        })
+      )
       const completed = run
       const { ledger, state, summary, audit } = run.report
       showLineage(run, () => completed === run, lock)
@@ -452,6 +451,7 @@ export function lineageEditor(
       active = undefined
       lock(false)
       get('stopLineage').hidden = true
+      get('lineageStatus').focus()
     }
   }
   function open(table?: Table) {

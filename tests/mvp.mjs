@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { downloadText } from './download.mjs'
 
 export async function checkWorkspace(page, result) {
   const set = (id, text) =>
@@ -8,12 +8,7 @@ export async function checkWorkspace(page, result) {
       mimeType: 'text/csv',
       buffer: Buffer.from(text)
     })
-  async function download(id) {
-    const event = page.waitForEvent('download')
-    await page.click('#' + id)
-    const file = await event
-    return readFile(await file.path(), 'utf8')
-  }
+  const download = (id) => downloadText(page, id)
   async function compare(state) {
     await page.check('#approve')
     await page.click('#run')

@@ -1,7 +1,7 @@
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { downloadText } from './download.mjs'
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const origin = server.resolvedUrls.local[0]
 let browser
@@ -25,11 +25,7 @@ try {
   const click = (id) => $(id).click()
   const pick = (id, value) => $(id).selectOption(value)
   const file = (name, body) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(body) })
-  async function save(id) {
-    const event = p.waitForEvent('download')
-    await click(id)
-    return readFile(await (await event).path(), 'utf8')
-  }
+  const save = (id) => downloadText(p, id)
   async function run(state) {
     await $('approveLineage').check()
     await click('runLineage')
@@ -57,7 +53,7 @@ try {
     )
   }
   const split = await run('Exceptions')
-  assert.equal(split.version, '0.8.0')
+  assert.equal(split.version, '0.9.0')
   assert.deepEqual(
     split.ledger.map((r) => r.total),
     [4, 3, 3]
@@ -83,6 +79,10 @@ try {
   await p.waitForFunction(() => document.querySelectorAll('#traceRows tr').length === 1)
   assert.match(await text('traceRows'), /Unexpected/)
   assert.equal((await save('lineageCsv')).trimEnd().split('\n').length, 11)
+  const totals = await downloadText(p, 'lineageHtml', 'totals')
+  assert.match(totals, /Record accounting/)
+  assert.doesNotMatch(totals, /sha256|110\.00|F2|T1/)
+  for (const table of split.ledger) assert.ok(!totals.includes(table.table))
   assert.doesNotMatch((await save('lineageHtml')) + JSON.stringify(split), /F2|T1|110\.00/)
   await pick('lineagePlans', '1')
   const merge = await run('Matched')

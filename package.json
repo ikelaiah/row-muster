@@ -6,7 +6,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "dev": "node scripts/parquet.mjs && vite --host 127.0.0.1",
     "build": "tsc --noEmit && node scripts/parquet.mjs && vite build --base=./ && node scripts/notices.mjs",
-    "test": "npm run build && node tests/schema-unit.mjs && node tests/schema.mjs && node tests/processing.mjs && node tests/large.mjs && node tests/history-unit.mjs && node tests/history.mjs && node tests/lineage.mjs && node tests/validation.mjs && node tests/mapping.mjs && node tests/inventory.mjs && node tests/browser.mjs",
+    "test": "npm run build && node tests/accessibility.mjs && node tests/privacy.mjs && node tests/schema-unit.mjs && node tests/schema.mjs && node tests/processing.mjs && node tests/large.mjs && node tests/history-unit.mjs && node tests/history.mjs && node tests/lineage.mjs && node tests/validation.mjs && node tests/mapping.mjs && node tests/inventory.mjs && node tests/browser.mjs",
     "benchmark:storage": "npm run build && node tests/storage-benchmark.mjs",
     "benchmark": "npm run build && node tests/browser.mjs --benchmark"
   },
@@ -15,11 +15,12 @@
     "apache-arrow": "17.0.0"
   },
   "devDependencies": {
+    "axe-core": "4.14.1",
     "playwright": "1.66.1",
     "typescript": "5.9.3",
     "vite": "8.4.5"
   },
-  "version": "0.8.0",
+  "version": "0.9.0",
   "license": "MIT",
   "repository": {
     "type": "git",

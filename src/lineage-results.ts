@@ -1,4 +1,5 @@
 import { openHistory } from './history-view'
+import { reviewExport, totalsReport } from './report'
 import { csvLine } from './project'
 import { download, json } from './export'
 import { limit, type Row } from './engine'
@@ -27,8 +28,31 @@ function ledgerRows(run: LineageRun) {
     ]
   })
 }
-function html(run: LineageRun) {
+function html(run: LineageRun, detailed: boolean) {
   const r = run.report
+  if (!detailed) {
+    const rows = ledgerRows(run)
+    const totals = ['Source', 'Destination'].map((side) => rows.filter((row) => row[0] === side).at(-1)!)
+    download(
+      'lineage-totals.html',
+      totalsReport('Record lineage', r.state, [
+        {
+          heading: 'Record accounting',
+          columns: ['Disposition', 'Source', 'Destination'],
+          rows: accounting.slice(2).map((label, i) => [label, ...totals.map((row) => row[i + 2])])
+        },
+        {
+          heading: 'Link file entries',
+          columns: ['Measure', 'Count'],
+          rows: [
+            ['Entries', Number(r.audit.links)],
+            ['Invalid', Number(r.audit.invalid)]
+          ]
+        }
+      ])
+    )
+    return
+  }
   const safe = (x: unknown) =>
     String(x).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   const cells = (row: unknown[], tag = 'td') =>
@@ -175,10 +199,16 @@ export function showLineage(run: LineageRun, alive: () => boolean, lock: (on: bo
   }
   get('tracePrev').onclick = () => page(offset - limit)
   get('traceNext').onclick = () => page(offset + limit)
-  get('lineageJson').onclick = () => json('lineage-results.json', r)
+  get('lineageJson').onclick = async () => {
+    if ((await reviewExport('lineage', 'JSON')) === 'full' && alive()) json('lineage-results.json', r)
+  }
   get('rememberLineage').onclick = () => openHistory(run)
-  get('lineageHtml').onclick = () => html(run)
+  get('lineageHtml').onclick = async () => {
+    const choice = await reviewExport('lineage', 'HTML')
+    if (choice !== 'cancel' && alive()) html(run, choice === 'full')
+  }
   get('lineageCsv').onclick = async () => {
+    if ((await reviewExport('trace', 'CSV')) !== 'full' || !alive()) return
     lock(true)
     get('lineageResults').inert = true
     try {

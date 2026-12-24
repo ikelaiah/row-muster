@@ -1,7 +1,7 @@
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { downloadText } from './download.mjs'
 import { readHistory } from '../src/history.ts'
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
@@ -25,11 +25,7 @@ try {
   const text = (id) => el(id).innerText()
   const click = (id) => el(id).click()
   const file = (name, body) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(body) })
-  async function save(id) {
-    const event = p.waitForEvent('download')
-    await click(id)
-    return readFile(await (await event).path(), 'utf8')
-  }
+  const save = (id) => downloadText(p, id)
   async function capture(button = 'rememberRun') {
     await click(button)
     if (await el('seriesName').isEnabled()) await el('seriesName').fill('School')
@@ -65,6 +61,10 @@ try {
   assert.match(csv, /Casey/)
   assert.match(csv, /Recurring/)
   const html = await save('changesHtml')
+  const totals = await downloadText(p, 'changesHtml', 'totals')
+  assert.match(totals, /Check coverage/)
+  assert.match(totals, /Unassessed/)
+  assert.doesNotMatch(totals, /Casey|script|Rehearsal 02|[a-f0-9]{64}/i)
   assert.doesNotMatch(html, /<script>/)
   assert.match(html, /&lt;script&gt;/)
   assert.match(html, /Rehearsal 02/)

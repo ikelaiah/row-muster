@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 import { preview } from 'vite'
-import { readFile } from 'node:fs/promises'
+import { downloadText } from './download.mjs'
 import assert from 'node:assert/strict'
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const origin = server.resolvedUrls.local[0]
@@ -35,11 +35,7 @@ try {
       .getByText(part, { exact: false })
       .first()
       .waitFor()
-  async function get(id) {
-    const event = page.waitForEvent('download')
-    await click(id)
-    return readFile(await (await event).path(), 'utf8')
-  }
+  const get = (id) => downloadText(page, id)
   const first = page.locator('#objects tr').first()
   const action = (label) => first.getByRole('button', { name: label, exact: true }).click()
   await page.focus('#showInventory')
@@ -56,6 +52,23 @@ try {
     if (process.env.SCREENSHOTS)
       await page.screenshot({ path: '../../work/inventory-' + width + '.png' })
   }
+  await action('Review')
+  // Cancel after accounting, while the worker is fetching the first exception page.
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector('#ledger tr')) return
+      observer.disconnect()
+      document.querySelector('#cancel').click()
+    })
+    observer.observe(document.querySelector('#ledger'), { childList: true })
+  })
+  await page.check('#approve')
+  await click('run')
+  await page.waitForSelector('#status[data-state=error]', { timeout: 30000 })
+  assert.match(await text('status'), /Cancelled/)
+  assert.ok(await page.isHidden('#results'))
+  await click('returnToInventory')
+  assert.match(await first.innerText(), /Not run/)
   await action('Review')
   await page.check('#approve')
   await click('run')
@@ -75,14 +88,17 @@ try {
   await expectText('inventoryMessage', 'Bind data files')
   assert.doesNotMatch(await first.innerText(), /Exceptions/)
   await click('newMigration')
-  const lines = Array.from({ length: 800 }, (_, i) => 'LEGACY,T' + i + ',ID,INTEGER,PK,' + i)
-  await set(
-    'catalogueFile',
-    'db2.csv',
-    'TABSCHEMA,TABNAME,COLNAME,TYPENAME,key,CARD\n' + lines.join('\n')
-  )
+  const lines = ['TABSCHEMA,TABNAME,COLNAME,TYPENAME,key,CARD']
+  for (let i = 0; i < 800; i++) {
+    lines.push('LEGACY,T' + i + ',ID,INTEGER,PK,' + i)
+    for (let c = 1; c < 25; c++) lines.push('LEGACY,T' + i + ',C' + c + ',INTEGER,,' + i)
+  }
+  const catalogue = lines.join('\n')
+  const started = performance.now()
+  await set('catalogueFile', 'db2.csv', catalogue)
   await expectText('counts', '800')
   assert.equal(await page.locator('#objects tr').count(), 50)
+  console.log('800 tables, 20,000 columns to first page in ' + Math.round(performance.now() - started) + ' ms')
   await click('forwardPage')
   assert.match(await first.innerText(), /LEGACY.T50/)
   await page.check('#allTables')
@@ -105,6 +121,7 @@ try {
   await pick('views', 'Review T799')
   assert.equal(await page.locator('#objects tr').count(), 1)
   const bulk = JSON.parse(await get('save'))
+  assert.ok(bulk.tables.every((table) => table.columns.length === 25))
   assert.equal(bulk.tables.filter((t) => t.history[0]?.scope === 'Out of scope').length, 800)
   assert.equal(bulk.views.length, 1)
   assert.equal((await get('register')).split('\n').length, 801)

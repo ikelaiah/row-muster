@@ -1,4 +1,5 @@
 import './history.css'
+import { reviewExport, totalsReport } from './report'
 import { capture, subject, type CompletedRun } from './capture'
 import {
   archive,
@@ -204,13 +205,51 @@ dialog.onclose = () => {
 get('closeHistory').onclick = () => dialog.close()
 get('showHistory').onclick = () => openHistory()
 for (const format of ['Csv', 'Html'] as const)
-  get('changes' + format).onclick = () =>
-    work(async () => {
+  get('changes' + format).onclick = async () => {
+    const choice = await reviewExport('history', format === 'Html' ? 'HTML' : 'CSV')
+    if (choice === 'cancel') return
+    await work(async () => {
       const a = book.runs[Number(baseline.value)],
         b = book.runs[Number(current.value)]
+      if (choice === 'totals') {
+        download(
+          'rehearsal-totals.html',
+          totalsReport(
+            'Rehearsal comparison',
+            a
+              ? 'Changes across the selected rehearsals, including filtered findings.'
+              : 'First observation, including filtered findings.',
+            [
+              {
+                heading: 'Finding changes',
+                columns: ['Change', 'Findings'],
+                rows: changes.map((state) => [state, rows.filter((row) => row.state === state).length])
+              },
+              {
+                heading: 'Check coverage',
+                columns: ['Selection', 'Complete', 'Incomplete'],
+                rows: [a, b].flatMap((s, i) =>
+                  s
+                    ? [
+                        [
+                          i ? 'Current' : 'Baseline',
+                          s.checks.filter((c) => c.complete).length,
+                          s.checks.filter((c) => !c.complete).length
+                        ]
+                      ]
+                    : []
+                )
+              }
+            ]
+          )
+        )
+        notice('Totals report prepared without keys, evidence or reviewer notes.')
+        return
+      }
       exportComparison(format, book, a, b, rows, evidence(a, b))
       notice('Report prepared for all findings, regardless of filters. It includes sensitive evidence.')
     })
+  }
 
 function openReview(change: Change) {
   const f = change.finding,
@@ -332,14 +371,16 @@ get('clearHistory').onclick = () => {
   book = empty()
   refresh()
 }
-get('saveHistory').onclick = () =>
-  work(async () => {
+get('saveHistory').onclick = async () => {
+  if ((await reviewExport('archive', 'JSON')) !== 'full') return
+  await work(async () => {
     download(
       'rehearsals.rowmuster-run.json',
       new Blob([await archive(book)], { type: 'application/json' })
     )
     notice('History prepared. Store this sensitive file securely.')
   })
+}
 get('openHistory').onclick = () => input('historyFile').click()
 input('historyFile').onchange = () =>
   work(async () => {

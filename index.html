@@ -12,10 +12,11 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
+    <a class="skip" href="#workspace">Skip to workspace</a>
     <header>
       <div>
         <img src="/mark.svg" alt="" width="30" /><strong>Row Muster</strong
-        ><span>Account for every row.</span><small>Local session &nbsp; · &nbsp; v0.8.0</small>
+        ><span>Account for every row.</span><small>Local session &nbsp; · &nbsp; v0.9.0</small>
       </div>
     </header>
     <main>
@@ -25,11 +26,24 @@
         <button id="open">Open project</button><input id="project" type="file" accept=".json" hidden />
         <button id="save" disabled>Save project</button><button id="clear">Clear session</button>
       </div>
-      <nav aria-label="Workspace">
+      <nav aria-label="Workspace" id="workspace" tabindex="-1">
         <button id="showQuick" aria-pressed="true">Quick compare</button>
         <button id="showInventory" aria-pressed="false">Migration inventory</button>
         <button id="showHistory" aria-haspopup="dialog">Run history</button>
       </nav>
+      <dialog id="exportReview" aria-labelledby="exportTitle" aria-describedby="exportScope exportWarning">
+        <form method="dialog">
+          <h2 id="exportTitle">Review download</h2>
+          <p id="exportScope"></p>
+          <p id="exportWarning"></p>
+          <p>Downloads are unencrypted. Clearing the session leaves downloaded copies on your device.</p>
+          <div class="bar">
+            <button id="exportTotals" value="totals">Download totals</button>
+            <button id="exportCancel" value="cancel">Cancel</button>
+            <button id="exportFull" value="full">Download details</button>
+          </div>
+        </form>
+      </dialog>
       <dialog id="rehearsals" aria-labelledby="historyTitle">
         <fieldset id="historyControls">
           <div class="bar">
@@ -191,7 +205,7 @@
             <select id="views" aria-label="Saved views"></select
             ><button id="saveView">Save view</button><button id="deleteView">Delete view</button>
           </div>
-          <div class="scroll">
+          <div class="scroll" tabindex="0" role="region" aria-label="Inventory objects">
             <table aria-label="Migration inventory">
               <thead>
                 <tr>
@@ -261,7 +275,7 @@
         <div class="bar">
           <button id="runLineage" disabled>Reconcile lineage</button
           ><button id="stopLineage" hidden>Cancel</button>
-          <p id="lineageStatus" role="status"></p>
+          <p id="lineageStatus" role="status" tabindex="-1"></p>
         </div>
         <div id="lineageResults" hidden>
           <div class="bar">
@@ -362,8 +376,8 @@
         <p id="schemaInfo"></p>
         <p id="warnings" role="status"></p>
         <ul id="keyList"></ul>
-        <div class="scroll">
-          <table>
+        <div class="scroll" tabindex="0" role="region" aria-label="Catalogue columns">
+          <table aria-label="Catalogue columns">
             <thead>
               <tr>
                 <th>Column</th>
@@ -436,8 +450,8 @@
               strings are valid only for optional text fields. Choose “Both are null” for blank optional
               dates and decimals.
             </p>
-            <div class="scroll">
-              <table>
+            <div class="scroll" tabindex="0" role="region" aria-label="Field mapping">
+              <table aria-label="Field mapping">
                 <thead>
                   <tr>
                     <th>Source</th>
@@ -484,8 +498,8 @@
             <details id="suggestions">
               <summary>Mapping suggestions</summary>
               <p id="basis"></p>
-              <div class="scroll">
-                <table>
+              <div class="scroll" tabindex="0" role="region" aria-label="Mapping suggestions">
+                <table aria-label="Mapping suggestions">
                   <thead>
                     <tr>
                       <th>Source</th>
@@ -512,8 +526,8 @@
                 <label>Crosswalk CSV or Parquet<input id="walkFile" type="file" accept=".csv,.parquet,.pq" /></label>
                 <span id="walkNote" role="status"></span>
                 <button id="sampleWalk" hidden>Download demo crosswalk</button>
-                <div class="scroll">
-                  <table>
+                <div class="scroll" tabindex="0" role="region" aria-label="Crosswalk keys">
+                  <table aria-label="Crosswalk keys">
                     <thead>
                       <tr>
                         <th>Source key</th>
@@ -591,7 +605,7 @@
         </fieldset>
         <div class="bar actions">
           <button id="run" disabled>Compare exports</button><button id="cancel" hidden>Cancel</button>
-          <p role="status" id="status">Choose two exports, open a saved project or run the demo.</p>
+          <p role="status" id="status" tabindex="-1">Choose two exports, open a saved project or run the demo.</p>
         </div>
         <dialog id="previewDialog" aria-label="Transformation preview">
           <div class="bar">
@@ -599,8 +613,8 @@
             <form method="dialog"><button>Close</button></form>
           </div>
           <p>First five source records before key translation. No reconciliation result is recorded.</p>
-          <div class="scroll">
-            <table>
+          <div class="scroll" tabindex="0" role="region" aria-label="Expected destination values">
+            <table aria-label="Expected destination values">
               <thead>
                 <tr>
                   <th>Record</th>
@@ -677,8 +691,8 @@
               records.
             </p>
             <div id="badLinks">
-              <div class="scroll">
-                <table>
+              <div class="scroll" tabindex="0" role="region" aria-label="Crosswalk issues">
+                <table aria-label="Crosswalk issues">
                   <thead>
                     <tr>
                       <th>Link record</th>
@@ -705,10 +719,10 @@
             </div>
             <p id="processingSummary"></p>
             <p>
-              Reports include project rules and input fingerprints. The CSV contains keys and record
-              values from all exception groups, regardless of filters.
+              HTML reports default to totals only. Detailed reports include project rules and input
+              fingerprints. The CSV contains keys and record values from all exception groups, regardless of filters.
             </p>
-            <table>
+            <table aria-label="Record accounting">
               <thead>
                 <tr>
                   <th>Disposition</th>
@@ -721,8 +735,8 @@
             <details>
               <summary>Data profile</summary>
               <p id="duplicates"></p>
-              <div class="scroll">
-                <table>
+              <div class="scroll" tabindex="0" role="region" aria-label="Profile by mapped field">
+                <table aria-label="Profile by mapped field">
                   <thead>
                     <tr>
                       <th>Side</th>
@@ -748,8 +762,8 @@
               ><label>Key contains <input type="search" id="search" /></label>
             </div>
             <p id="caption" aria-live="polite"></p>
-            <div class="scroll">
-              <table>
+            <div class="scroll" tabindex="0" role="region" aria-label="Exception groups">
+              <table aria-label="Exception groups">
                 <thead>
                   <tr>
                     <th>Key</th>
@@ -766,9 +780,9 @@
           </section>
         </div>
       </div>
-      <dialog id="detail">
+      <dialog id="detail" aria-labelledby="detailTitle" aria-describedby="detailName">
         <div class="bar">
-          <h2>Record evidence</h2>
+          <h2 id="detailTitle">Record evidence</h2>
           <form method="dialog"><button>Close</button></form>
         </div>
         <p id="detailName"></p>
@@ -776,8 +790,8 @@
           Record numbers start at 1 after the header. Values are shown as quoted text or null.
           Conflicting candidates remain unresolved.
         </p>
-        <div class="scroll">
-          <table>
+        <div class="scroll" tabindex="0" role="region" aria-label="Record evidence">
+          <table aria-label="Record evidence">
             <thead>
               <tr>
                 <th>Side / record</th>

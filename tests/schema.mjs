@@ -65,7 +65,7 @@ CREATE TABLE learner(id INT PRIMARY KEY, campus_id INT REFERENCES campus(id), am
   assert.match(await text('keyList'), /FOREIGN.*CAMPUS.*ID/)
   await page.keyboard.press('Escape')
   const data = await save('exportSchema')
-  assert.equal(data.producer.version, '0.8.0')
+  assert.equal(data.producer.version, '0.9.0')
   assert.equal(data.objects.length, 2)
   assert.equal(data.columns.length, 4)
   await importFile('bad.ddl', 'CREATE TABLE OK(X INT);\nDROP TABLE OK;')

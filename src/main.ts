@@ -23,6 +23,8 @@ import {
   type Project
 } from './project'
 import { linkCsv, csv, download, html, json, profileRows, rule } from './export'
+import { reviewExport } from './report'
+import { waitForJob } from './jobs'
 
 const get = (id: string) => document.getElementById(id)!
 const input = (id: string) => get(id) as HTMLInputElement
@@ -150,6 +152,7 @@ function busy(on: boolean) {
 }
 function discard() {
   request++
+  input('search').value = ''
   result?.close()
   result = undefined
   get('results').hidden = true
@@ -434,6 +437,8 @@ get('save').onclick = () => {
 let inspection = 0
 dialog.onclose = () => {
   inspection++
+  get('detailName').textContent = ''
+  get('evidence').replaceChildren()
   get('more').onclick = null
 }
 async function inspect(run: Run, r: Row) {
@@ -476,9 +481,10 @@ async function inspect(run: Run, r: Row) {
       skip += limit
       get('more').hidden = !extra
     } catch {
-      get('detailName').textContent = 'Unable to read evidence. Run the comparison again.'
+      if (current === inspection && dialog.open)
+        get('detailName').textContent = 'Unable to read evidence. Run the comparison again.'
     } finally {
-      input('more').disabled = false
+      if (current === inspection) input('more').disabled = false
     }
   }
   get('more').onclick = more
@@ -498,6 +504,7 @@ async function page(start = 0) {
     for (const r of rows.slice(0, limit)) {
       const button = document.createElement('button')
       button.textContent = 'Inspect'
+      button.setAttribute('aria-label', 'Inspect group ' + (start + get('issues').childElementCount + 1))
       button.onclick = () => inspect(run, r)
       append('issues', [
         keyLabel(run.report.project, r),
@@ -521,12 +528,18 @@ select('filter').onchange = () => page()
 input('search').oninput = () => page()
 get('next').onclick = () => page(offset + limit)
 get('prev').onclick = () => page(offset - limit)
-get('json').onclick = () => json('results.json', result!.report)
+get('json').onclick = async () => {
+  if ((await reviewExport('pair', 'JSON')) === 'full' && result) json('results.json', result.report)
+}
 get('rememberRun').onclick = () => openHistory(result)
-get('html').onclick = () => html(result!.report)
+get('html').onclick = async () => {
+  const choice = await reviewExport('pair', 'HTML')
+  if (choice !== 'cancel' && result) html(result.report, choice === 'full')
+}
 get('csv').onclick = () => exportFailures(false)
 get('ruleCsv').onclick = () => exportFailures(true)
 async function exportFailures(business: boolean) {
+  if ((await reviewExport(business ? 'rules' : 'exceptions', 'CSV')) !== 'full') return
   if (!result) return
   const run = result
   const panel = get('results')
@@ -584,7 +597,10 @@ async function start(synthetic: boolean) {
   discard()
   busy(true)
   get('cancel').hidden = false
-  const progress = (step: string) => message('running', step + '…')
+  get('cancel').focus()
+  const progress = (step: string) => {
+    if (!job.signal.aborted) message('running', step + '…')
+  }
   progress('Starting local engine')
   try {
     if (linked) {
@@ -592,12 +608,10 @@ async function start(synthetic: boolean) {
       inventory.commit(linked, project!)
     }
     const begin = performance.now()
-    result = await Promise.race([
-      reconcile(files as Pair<File>, project!, job.signal, progress, walkFile, references, options()),
-      new Promise<never>((_, reject) =>
-        job.signal.addEventListener('abort', () => reject(job.signal.reason), { once: true })
-      )
-    ])
+    result = await waitForJob(
+      job.signal,
+      reconcile(files as Pair<File>, project!, job.signal, progress, walkFile, references, options())
+    )
     const r = result.report
     const m = r.processing
     get('processingSummary').textContent =
@@ -617,10 +631,7 @@ async function start(synthetic: boolean) {
         : '')
     if (linked) {
       r.inventory = { name: inventory.name, source: linked.name, decision: current(linked) }
-      inventory.compared(linked, result.state)
     }
-    showProfiles(r.advanced, result.distributions, append)
-    showRules(result, append)
     for (const row of r.ledger) append('ledger', row)
     for (const row of profileRows(r)) append('profiles', row)
     get('duplicates').textContent =
@@ -630,18 +641,20 @@ async function start(synthetic: boolean) {
       r.counts.targetDuplicateKeys +
       ' destination.'
     select('filter').value = input('search').value = ''
-    get('cancel').hidden = true
-    await page()
+    await waitForJob(job.signal, page())
     get('walkResults').hidden = !r.translation
     if (r.translation) {
       get('linkStats').textContent =
         r.translation.rows + ' crosswalk rows · ' + r.translation.problems + ' rows with issues'
       get('badLinks').hidden = !r.translation.problems
       input('linkCsv').disabled = !r.translation.problems
-      if (r.translation.problems) await linksPage(0)
+      if (r.translation.problems) await waitForJob(job.signal, linksPage(0))
     }
-    get('results').hidden = false
     job.signal.throwIfAborted()
+    showProfiles(r.advanced, result.distributions, append)
+    showRules(result, append)
+    get('results').hidden = false
+    if (linked) inventory.compared(linked, result.state)
     message(
       result.state,
       (synthetic ? 'Demo · ' : '') +
@@ -673,6 +686,7 @@ async function start(synthetic: boolean) {
     get('cancel').hidden = true
     input('approve').checked = !!result
     busy(false)
+    get('status').focus()
   }
 }
 get('run').onclick = () => start(false)
@@ -780,13 +794,17 @@ input('walkFile').onchange = async () => {
     busy(false)
   }
 }
+get('previewDialog').onclose = () => get('previewRows').replaceChildren()
 get('preview').onclick = async () => {
   const p = project!
+  const job = (active = new AbortController())
   busy(true)
+  get('cancel').hidden = false
+  get('cancel').focus()
   get('previewRows').replaceChildren()
   message('running', 'Previewing the first five rows…')
   try {
-    const rows = await preview(files[0]!, p)
+    const rows = await waitForJob(job.signal, preview(files[0]!, p, job.signal))
     if (!rows.length) throw new InputError('No data rows to preview.')
     for (const row of rows)
       for (const i of mapped(p)) {
@@ -805,10 +823,16 @@ get('preview').onclick = async () => {
         ])
       }
     message('idle', 'Preview ready. Only a full comparison checks all rows.')
+    busy(false)
+    get('preview').focus()
     ;(get('previewDialog') as HTMLDialogElement).showModal()
   } catch (e) {
-    error(e)
+    if (job.signal.aborted) message('error', 'Cancelled. No preview produced.')
+    else error(e)
+    get('status').focus()
   } finally {
+    active = undefined
+    get('cancel').hidden = true
     busy(false)
   }
 }
@@ -839,6 +863,7 @@ async function linksPage(start: number) {
 get('prevLink').onclick = () => linksPage(linkOffset - limit)
 get('nextLink').onclick = () => linksPage(linkOffset + limit)
 get('linkCsv').onclick = async () => {
+  if ((await reviewExport('crosswalk', 'CSV')) !== 'full' || !result) return
   const panel = get('results')
   busy(true)
   panel.inert = true
@@ -886,20 +911,21 @@ get('profileOnly').onclick = async () => {
   discard()
   busy(true)
   get('cancel').hidden = false
+  get('cancel').focus()
   message('running', 'Profiling exports…')
   try {
-    const { advanced, distributions, duplicates } = await Promise.race([
+    const { advanced, distributions, duplicates } = await waitForJob(
+      job.signal,
       profileOnly(
         files as Pair<File>,
         project!,
         job.signal,
-        (step) => message('running', step + '…'),
+        (step) => {
+          if (!job.signal.aborted) message('running', step + '…')
+        },
         options().mode
-      ),
-      new Promise<never>((_, reject) =>
-        job.signal.addEventListener('abort', () => reject(job.signal.reason), { once: true })
       )
-    ])
+    )
     if (!advanced.length) throw new InputError('Map at least one field or choose all columns.')
     showProfiles(advanced, distributions, append)
     if (duplicates.length)
@@ -914,6 +940,7 @@ get('profileOnly').onclick = async () => {
     active = undefined
     get('cancel').hidden = true
     busy(false)
+    get('status').focus()
   }
 }
 

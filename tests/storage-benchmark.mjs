@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { mkdtemp, rm, stat } from 'node:fs/promises'
+import { downloadText } from './download.mjs'
 import { cpus, platform, release, tmpdir, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
@@ -15,6 +16,10 @@ assert.ok(Number.isSafeInteger(rounds) && rounds >= 1 && rounds <= 10)
 const format = process.argv[4] ?? 'parquet'
 const selection = process.argv[5] ?? 'both'
 const target = process.argv[6] ?? '0'
+const width = Number(process.argv[7] ?? 12)
+const checks = process.argv[8] ?? 'pair'
+assert.ok(['pair', 'grouped'].includes(checks))
+assert.ok([10, 12].includes(width))
 assert.ok(['both', 'rescan', 'staged'].includes(selection))
 assert.ok(['0', '25000', '125000', '250000'].includes(target))
 assert.ok(['csv', 'parquet'].includes(format))
@@ -28,7 +33,7 @@ function select(target) {
   const source = target ? 'range(' + count + ',0,-1)' : 'range(1,' + (count + 1) + ')'
   const id = target ? 'if(i=1,2,i)' : 'i'
   const change = target ? 'if(k%1000=0,0.01,0.00)' : '0.00'
-  const other = Array.from({ length: 10 }, (_, i) => '(k%' + (i + 3) + ')::integer as f' + i)
+  const other = Array.from({ length: width - 2 }, (_, i) => '(k%' + (i + 3) + ')::integer as f' + i)
   return (
     "select lpad(k::varchar,8,'0') as id, (k%300+" +
     change +
@@ -86,6 +91,38 @@ async function sampler(browser) {
 }
 
 const names = ['source.' + format, 'target.' + format]
+// Wait for a real worker read before cancelling. Measure until the interface returns to idle.
+async function cancellation(page) {
+  const elapsed = await page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const status = document.getElementById('status')
+        let start
+        const observer = new MutationObserver(() => {
+          if (start === undefined && status.textContent.startsWith('Reading source')) {
+            start = performance.now()
+            document.getElementById('cancel').click()
+          } else if (status.dataset.state !== 'running') {
+            observer.disconnect()
+            clearTimeout(timer)
+            if (start === undefined || !status.textContent.startsWith('Cancelled'))
+              reject(new Error('Unexpected cancellation state'))
+            else resolve(Math.round(performance.now() - start))
+          }
+        })
+        const timer = setTimeout(() => {
+          observer.disconnect()
+          reject(new Error('Cancellation timed out'))
+        }, 60000)
+        observer.observe(status, { childList: true })
+        document.getElementById('run').click()
+      })
+  )
+  assert.ok(await page.isHidden('#results'))
+  assert.ok(await page.isEnabled('#setup'))
+  return elapsed
+}
+
 async function measure(mode) {
   const browser = await launch()
   try {
@@ -112,6 +149,14 @@ async function measure(mode) {
     }
     await p.check('#f0-1')
     await p.selectOption('#f1-2', 'Decimal')
+    if (checks === 'grouped') {
+      await p.selectOption('#ruleKind', 'Group totals')
+      await p.click('#addRule')
+      // f1 is key modulo four. Compare the two-place amounts exactly in each group.
+      for (const [name, index] of Object.entries({ column: 3, other: 1, target: 3, related: 1 }))
+        await p.selectOption('#rule0-' + name, String(index))
+      await p.fill('#rule0-tolerance', '0')
+    }
     await p.click('#processing summary')
     await p.selectOption('#storageMode', mode)
     await p.selectOption('#partitionSize', target)
@@ -120,6 +165,22 @@ async function measure(mode) {
     for (let trial = 1; trial <= rounds; trial++) {
       const stop = await sampler(browser)
       let workingSet
+      await p.evaluate(() => {
+        let last = performance.now(),
+          gap = 0,
+          id
+        function tick() {
+          const now = performance.now()
+          gap = Math.max(gap, now - last)
+          last = now
+          id = requestAnimationFrame(tick)
+        }
+        tick()
+        window.stopFrames = () => {
+          cancelAnimationFrame(id)
+          return Math.round(Math.max(gap, performance.now() - last))
+        }
+      })
       const begin = performance.now()
       try {
         await p.click('#run')
@@ -128,11 +189,10 @@ async function measure(mode) {
         workingSet = stop()
       }
       const elapsed = Math.round(performance.now() - begin)
+      const maxFrameGapMs = await p.evaluate(() => window.stopFrames())
       times.push(elapsed)
       assert.equal(await p.getAttribute('#status', 'data-state'), 'failed', await p.innerText('#status'))
-      const event = p.waitForEvent('download')
-      await p.click('#json')
-      const r = JSON.parse(await readFile(await (await event).path(), 'utf8'))
+      const r = JSON.parse(await downloadText(p, 'json'))
       const expected = {
         matched: count - 1 - Math.floor(count / 1000),
         mismatch: Math.floor(count / 1000),
@@ -146,12 +206,31 @@ async function measure(mode) {
       for (const [key, value] of Object.entries(expected)) assert.equal(r.counts[key], value, key)
       assert.deepEqual(r.ledger.at(-1), ['Total', count, count])
       assert.equal(r.processing.storage, mode)
-      assert.equal(r.processing.width, 12)
+      assert.equal(r.processing.width, width)
+      if (checks === 'grouped') {
+        // The changed cents fall in group 0. The missing and extra copies affect groups 1 and 2.
+        assert.equal(r.checks[0].applicable, 4)
+        assert.equal(r.checks[0].failed, 3)
+        assert.equal(r.checks[0].status, 'Failed')
+      }
+      const filterStart = performance.now()
+      await p.selectOption('#filter', 'Mismatch')
+      await p.waitForFunction(() =>
+        document.getElementById('caption').textContent.startsWith('Showing groups')
+      )
+      const filteredPageMs = Math.round(performance.now() - filterStart)
+      const shown = await p.locator('#issues tr').allTextContents()
+      assert.equal(shown.length, Math.min(100, expected.mismatch))
+      assert.ok(shown.every((line) => line.includes('Mismatch')))
       assert.deepEqual(unexpected, [])
       console.log(
         JSON.stringify({
           trial,
+          groupFailures: r.checks[0]?.failed,
           elapsed,
+          maxFrameGapMs,
+          filteredPageMs,
+          filteredRows: shown.length,
           engine: r.engine,
           version: r.version,
           processing: r.processing,
@@ -161,6 +240,8 @@ async function measure(mode) {
         })
       )
     }
+    console.log('Cancellation ms', await cancellation(p))
+    assert.deepEqual(unexpected, [])
     times.sort((a, b) => a - b)
     console.log(
       'Median ms',
@@ -182,6 +263,8 @@ try {
   const bytes = await Promise.all(names.map(async (name) => (await stat(join(dir, name))).size))
   console.log({
     fixture: 1,
+    checks,
+    width,
     format,
     count,
     bytes,

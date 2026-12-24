@@ -1,7 +1,8 @@
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
-import { readFile, mkdtemp, rm } from 'node:fs/promises'
+import { downloadText } from './download.mjs'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fixtures } from './fixtures.mjs'
@@ -29,11 +30,7 @@ try {
   const el = (id) => p.locator('#' + id)
   const click = (id) => el(id).click()
   const text = (id) => el(id).innerText()
-  async function save(id) {
-    const ready = p.waitForEvent('download')
-    await click(id)
-    return readFile(await (await ready).path(), 'utf8')
-  }
+  const save = (id) => downloadText(p, id)
   assert.match(await el('source').getAttribute('accept'), /parquet/)
   assert.match(await el('target').getAttribute('accept'), /parquet/)
   await el('source').setInputFiles({

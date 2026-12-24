@@ -30,6 +30,7 @@ import { tableCandidates } from './mapping'
 import { demo } from './demo'
 import { download, json } from './export'
 import { schemaDocument } from './schema'
+import { reviewExport } from './report'
 
 const get = (id: string) => document.getElementById(id)!
 const input = (id: string) => get(id) as HTMLInputElement
@@ -655,7 +656,8 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
     }
   }
   get('template').onclick = () => download('catalogue.csv', new Blob([template], { type: 'text/csv' }))
-  get('register').onclick = () => {
+  get('register').onclick = async () => {
+    if ((await reviewExport('register', 'CSV')) !== 'full') return
     const rows = model.tables.map((t) => {
       const d = current(t)
       return [

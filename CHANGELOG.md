@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.9.0](https://github.com/ikelaiah/row-muster/releases/tag/v0.9.0) · Release hardening
+
+- Choose **Download totals** for a printable summary without identifiers, field names, values, fingerprints or reviewer notes. Detailed HTML remains available. Sensitive results, evidence, registers and histories now ask for confirmation before download.
+- Use **Skip to workspace**, named scrollable tables and keyboard focus on **Cancel** and the outcome. Cancel a transformation preview as well as a comparison, profile or lineage run.
+- Fix cancellation while loading the first evidence page. Interrupted comparisons leave the inventory pair at **Not run**.
+- Add browser checks for accessibility, export privacy, session clearing and recovery. Measure filtering, animation frame gaps and cancellation alongside comparison time and memory use.
+
+Open the [live app](https://ikelaiah.github.io/row-muster/) or verify **row-muster-0.9.0-static.zip** against the supplied SHA-256 checksum, extract it and serve the complete folder on localhost or HTTPS.
+
+Existing project, schema and history formats remain readable. Automated download workflows need to choose a report option or confirm a sensitive download. Downloads are unencrypted. See the [guide to sharing reports](https://github.com/ikelaiah/row-muster/blob/v0.9.0/docs/user-guide.md#read-and-retain-evidence).
+
+In the [Windows and Edge benchmarks](https://github.com/ikelaiah/row-muster/blob/v0.9.0/docs/architecture.md#release-benchmarks), the million-row comparison took 72.8 seconds and the run with group totals took 77.8 seconds. The 10,000-row comparison missed its three-second target on both trials.
+
 ## [0.8.0](https://github.com/ikelaiah/row-muster/releases/tag/v0.8.0) · Schema interoperability
 
 - Import Db2 and INFORMATION_SCHEMA column catalogues in database column order. Review types, nullability, keys and dependencies before binding exports.

@@ -8,6 +8,12 @@ Select **Run school demo**. The two exports each contain 10,000 synthetic record
 
 **Try crosswalk demo** shows how a key change can affect a comparison. **Try rules demo** shows a missing enrolment and a balance warning even though every student record matches. Each demo replaces the current quick comparison. Save work you want to keep first.
 
+## Keyboard navigation
+
+Press Tab after opening the app to reach **Skip to workspace**, then Enter to move to the navigation bar. Use Tab or Shift+Tab to move between controls. Use Enter on buttons and Space on checkboxes. Tables inside scrolling regions have their own tab stop. Use the arrow keys to scroll a focused region.
+
+When a comparison starts, focus moves to **Cancel**. Press Enter to stop the job. After completion, focus moves to its outcome. Tab forward to the report actions or investigation tools. Each **Inspect** button identifies its group number. Press Escape to close evidence or dismiss a download review without saving anything.
+
 ## Compare your first pair
 
 1. Under **Quick compare**, choose two CSV or Parquet exports. You can mix formats. Use unique nonblank names and up to 256 columns. CSVs need comma-separated UTF-8 data and one header line. Both exports need data for a comparison. Preserve leading zeros when exporting identifiers.
@@ -25,7 +31,7 @@ Select a flat, unencrypted `.parquet` or `.pq` file. Row Muster reads its schema
 - Native nulls stay null. **Both are null** also treats empty text as null. Nested structures, repeated fields, binary data, unsupported logical types, names differing only in case and footers over 32 MiB are rejected. Flatten or convert those columns first.
 - Expand **Processing options** before approving the mapping. **Automatic** keeps mapped rows in session memory for smaller comparisons. It rescans files when the pair reaches 128 MiB or the Parquet inputs contain at least eight million mapped cells. **Rescan selected files** can reduce memory use at the cost of repeated reads. Leave the originals accessible and unchanged through inspection and export.
 - **Target rows per partition** controls how many keys are processed together. Automatic mode reduces the target for wide mappings. Choose fewer rows if a join runs out of memory. All copies of a key stay together, so a heavily repeated key can exceed the target. Inspect duplicate identifiers when the results flag skew.
-- The reconciliation summary shows the largest partition and key group on either side. DuckDB memory samples exclude browser overhead and can miss short peaks. JSON results and the HTML report include processing details. Settings apply to the session and reset on reload.
+- The reconciliation summary shows the largest partition and key group on either side. DuckDB memory samples exclude browser overhead and can miss short peaks. JSON results and the detailed HTML report include processing details. Settings apply to the session and reset on reload.
 
 Partitions apply to pair reconciliation. Crosswalks, advanced profiles, business rules, lineage groups, large exception lists and downloads still need memory. Try fewer mapped fields or turn off optional profiling when investigating a memory limit. **Cancel** stops analysis and discards the partial result.
 
@@ -152,7 +158,7 @@ For a merge, the destination receipt key goes first and each source payment key 
 
 Each physical row has one disposition. Source and destination totals can legitimately differ. A group exception affects all its participating records, so six affected records need not mean six separate causes. Link CSV entries are counted independently. A missing or ambiguous key cannot verify a record. Links without value or amount checks leave groups pending. An empty export cannot yield a clean result.
 
-**Trace** opens the full group even when the current filter shows only exceptions. Record numbers start at 1 after the header. The two totals always show the anchor first. **Back to list** restores the filter. **HTML report** and **JSON results** contain the configuration, counts, decisions and fingerprints. **Evidence CSV** includes all records and supplied links, even outside the current filter. Treat it as sensitive.
+**Trace** opens the full group even when the current filter shows only exceptions. Record numbers start at 1 after the header. The two totals always show the anchor first. **Back to list** restores the filter. **HTML report → Download totals** groups counts by side and shows link checks. The detailed HTML and **JSON results** contain configuration, counts, decisions and fingerprints. **Evidence CSV** includes all records and supplied links, even outside the current filter. Treat it as sensitive.
 
 Lineage uses original text and exact decimal amounts. It checks the selected relationship and values only. Run other transformations and business rules separately. Many-to-many graphs and chains across successive migrations are outside this version.
 
@@ -162,7 +168,7 @@ Lineage uses original text and exact decimal amounts. It checks the selected rel
 2. Repeat with the next exports. Keep the same logical table pair or lineage plan. In Quick compare you are responsible for keeping unrelated exports in separate series, even when their columns match. Save and clear the current history to start another series.
 3. Open **Run history**. Select a current rehearsal and any earlier baseline. Expand **Check coverage and fingerprints** to see the input fingerprints in run order, the check settings fingerprints and any checks that changed or could not run. Read both run summaries even if the list is empty.
 4. Filter by change or search for a key, check or field. **Review** shows observations across the whole series. Select the run where the finding occurred to add a decision with a reviewer and reason. Later decisions append to the log. Accepting an exception leaves the evidence and reconciliation outcome intact. Reviewer names are self-reported.
-5. **Changes CSV** and **Printable report** export the full comparison, including decisions for those findings through the selected run. Open the HTML file locally to print. Filters only affect the on-screen list.
+5. Choose **Printable report → Download totals** for change counts and check coverage. **Changes CSV** and **Download details** include all findings and their decisions through the selected run. Open the HTML file locally to print. Filters only affect the on-screen list.
 
 ### Interpret the changes
 
@@ -190,8 +196,15 @@ History includes business keys, selected failing values, input fingerprints and 
 
 Matched and mismatched records each consume a source and a destination row. Missing rows appear only on the source side. Unexpected rows and excess copies appear on the destination side. Unresolved rows need investigation, including conflicting copies, invalid input and ambiguous links. Intentional exclusions are counted separately. The totals should account for each export independently.
 
-- **HTML report** and **JSON results** include the configuration, counts and input fingerprints. They omit raw profile values and failure samples.
+![Download review with the totals option focused and a warning about the detailed report](images/download-review.png)
+
+The review applies to a single download. **Download totals** has initial focus for HTML reports. Other reviewed downloads start on **Cancel**. Escape closes the review. The next report starts with the same privacy defaults.
+
+- **Download totals** creates a printable HTML summary. It excludes schema names, business keys, literal settings, fingerprints and reviewer notes. A small group count may still identify someone. The totals alone cannot reproduce a run.
+- **Download details** and **JSON results** for a pair include configuration, counts and input fingerprints. They omit raw profile values and failure samples. Check rule settings and exclusion reasons for sensitive text.
 - **Exceptions CSV** contains all exceptional key groups regardless of the current filter. Download crosswalk issues and **Rule failures CSV** separately. These files may contain sensitive records.
 - **Save project** creates a JSON file containing configuration, including literal values, and no bound CSV rows or results. Use **Open project** and rebind files in the saved column order. Quick projects are limited to 1 MiB. Migration projects and catalogues are limited to 32 MiB each.
 
-If a run fails, check the header order, CSV quoting, UTF-8 encoding and available memory. Start with basic counts on wide exports. After cancellation there is no completed result to rely on. Review any downloaded evidence before sharing it.
+**Clear session** reloads Row Muster and discards the in-tab workspace. Downloaded files remain on your device. Row Muster does not encrypt downloads or control browser caches, system swap, browser extensions or endpoint monitoring. Store files where only authorised reviewers can read them.
+
+If a run fails, check the header order, CSV quoting, UTF-8 encoding and available memory. Start with basic counts on wide exports. After cancelling a comparison, check your mapping, approve it again and rerun. An interrupted comparison leaves the inventory pair at **Not run**.

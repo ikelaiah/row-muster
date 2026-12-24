@@ -1,4 +1,5 @@
 import { finding, identity, type Run } from './engine'
+import { totalsReport } from './report'
 import { sourceName, complex, args, mapped, type Project } from './project'
 import { keys, values } from './plan'
 
@@ -38,7 +39,43 @@ export function rule(p: Project, i: number) {
   return [f.op, f.option].filter(Boolean).join(' · ')
 }
 
-export function html(r: Run['report']) {
+export function html(r: Run['report'], detailed: boolean) {
+  if (!detailed) {
+    const sections = [
+      { heading: 'Record accounting', columns: ['Disposition', 'Source', 'Destination'], rows: r.ledger }
+    ]
+    if (r.translation)
+      sections.push({
+        heading: 'Identifier crosswalk',
+        columns: ['Measure', 'Count'],
+        rows: [
+          ['Records', r.translation.rows],
+          ['Records with issues', r.translation.problems],
+          ['Untranslated source records', r.counts.noTranslation]
+        ]
+      })
+    if (r.checks.length)
+      sections.push({
+        heading: 'Business rules',
+        columns: ['Result', 'Rules'],
+        rows: [
+          ...['Passed', 'Failed', 'Warning'].map((status) => [
+            status,
+            r.checks.filter((c) => c.status === status).length
+          ]),
+          ['Unevaluated', r.checks.filter((c) => !c.applicable).length]
+        ]
+      })
+    download(
+      'reconciliation-totals.html',
+      totalsReport(
+        'Reconciliation',
+        r.outcome + ' · ' + r.counts.exceptions + ' exception groups',
+        sections
+      )
+    )
+    return
+  }
   const escape = (v: unknown) =>
     String(v).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   const table = (title: string, names: string[], rows: unknown[][]) =>

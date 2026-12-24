@@ -1,7 +1,7 @@
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { downloadText } from './download.mjs'
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const origin = server.resolvedUrls.local[0]
@@ -32,11 +32,7 @@ try {
     page
       .locator('#' + id)
       .setInputFiles({ name: id + '.csv', mimeType: 'text/csv', buffer: Buffer.from(content) })
-  const save = async (id) => {
-    const event = page.waitForEvent('download')
-    await click(id)
-    return readFile(await (await event).path(), 'utf8')
-  }
+  const save = (id) => downloadText(page, id)
   async function check(expected) {
     await page.waitForSelector('#status:not([data-state=running])', { timeout: 60000 })
     const msg = await text('status')

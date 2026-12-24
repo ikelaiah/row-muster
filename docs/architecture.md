@@ -81,6 +81,25 @@ Measurements used headless Edge 159.0.4402.78, single-threaded DuckDB-Wasm 1.4.3
 
 These are observations from one machine. The four-partition trial traded a larger join for fewer file scans. This informed the higher automatic target for rescans. Eight-partition trials used the development build before the version label changed. The four-partition trial overlapped other local checks. The working-set sums sample existing browser processes and can double-count shared pages. They include the browser baseline. Neither memory column measures every allocation. See [benchmark instructions](../CONTRIBUTING.md#verification) to repeat the experiment.
 
+### Release benchmarks
+
+The v0.9.0 tests used the same Windows machine, browser, DuckDB version and deterministic Parquet fixture described above. The 10-field variant drops two low-cardinality integers. [Reproduction commands](../CONTRIBUTING.md#verification) include the exact parameters. These measurements describe individual trials. They do not establish supported size limits or a timing guarantee.
+
+| Rows per side | Fields | Storage | First / repeat (s) | Target (s) | Filtered page (ms) | Longest frame gap (ms) | Cancel (ms) |
+| ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 10,000 | 10 | Staged | 4.476 / 4.947 | < 3 | 67 / 68 | 34 / 28 | 9 |
+| 100,000 | 12 | Staged | 7.999 / 8.052 | < 15 | 92 / 69 | 38 / 38 | 9 |
+| 1,000,000 | 12 | Rescan | 72.808 / — | < 120 | 103 | 339 | 10 |
+| 1,000,000 | 12 | Rescan with group totals | 77.839 / — | < 180 | 77 | 35 | 9 |
+
+All runs balanced both ledgers and returned the planted discrepancies. The smallest fixture missed the three-second target on both trials. Both million-row runs returned 998,999 matches, 1,000 mismatches, one missing key and one excess copy. With the additional zero-tolerance decimal check, three of four group totals failed as expected. Grouping by key modulo four separates the one-cent changes, the missing key and the extra copy into different groups.
+
+The two million-row trials used four partitions each. The highest sampled DuckDB allocations were 144.0 MiB without the group check and 144.1 MiB with it. The summed browser working sets rose from 622.6 to 1,192.4 MiB and from 629.0 to 1,261.4 MiB respectively, subject to the sampling limits above.
+
+In a separate [inventory test](../tests/inventory.mjs), importing a synthetic Db2 CSV with 800 tables and 25 columns each took 362 ms against a five-second target. Timing started when Playwright supplied the file and ended after the count and first 50 tables appeared. The test verified the column count for every table in the saved project.
+
+Filtering time runs from selecting **Mismatch** to the updated group count and first page. The smallest case had ten mismatches. The other pages each displayed 100 groups. The frame gap measures the largest interval between animation callbacks during comparison, including test and browser scheduling delays. The 339 ms gap indicates a possible visible pause. Each workload ended with a separate cancellation test from the first source read to the cancelled status. This measures UI recovery, not the time for the operating system to reclaim memory.
+
 ## Split and merge accounting
 
 An optional `lineage` array in a migration project stores named plans. [Inventory validation](../src/inventory.ts) checks table membership, compatible scope decisions, key shapes, per-table link limits and configured checks. [The editor](../src/lineage-editor.ts) retains related file bindings only in the session. Changing a participating export or decision invalidates results for every source in that plan.
@@ -103,7 +122,11 @@ The UI validates the complete history structure, chronological order, references
 
 The worker uses an in-memory database with a 1,200 MB DuckDB memory limit, a disabled temporary directory and extension autoloading disabled. Browser, UI and WebAssembly allocations add overhead. Batching limits intermediate comparisons, while staged data, high-cardinality histograms and large failure sets still require memory. CSV downloads also need room for the resulting Blob.
 
-Cancellation terminates the worker. Keeping the completed worker open supports evidence inspection until the result is discarded. Profile-only runs release their worker on completion. The app does not persist a session across reloads. Local downloads, browser caches and the host's ordinary web requests have separate lifetimes.
+Cancellation terminates the worker. A [job wait](../src/jobs.ts) also stops awaiting a pending query when its worker terminates. A pair comparison publishes its inventory state after the initial evidence and crosswalk requests and the final cancellation check. Completed comparisons retain their worker for inspection. Previews and profile-only runs release their worker on completion.
+
+[Download review](../src/report.ts) resets its choice on every opening. Summary HTML is built from selected totals and fixed labels. This keeps project definitions, user-entered notes and record values outside the summary renderer. The paired result, lineage and rehearsal views each select their own counts. The separate detailed formats retain their existing evidence. Exports are unencrypted and remain on disk after session clearing.
+
+The app does not persist a session across reloads. The privacy suite rejects unexpected network destinations, checks for synthetic private markers in requests and console output and inspects browser storage in a fresh context. Local downloads, browser caches and the host's ordinary web requests have separate lifetimes. Keyboard tests and automated accessibility scans cover representative views. They do not establish WCAG conformance.
 
 ## Build and deployment
 

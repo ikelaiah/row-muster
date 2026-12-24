@@ -32,7 +32,20 @@ npm test
 
 The suites use local preview servers and fictional data. They cover business checks, transformations, crosswalks, inventories, reconciliation, evidence and project round trips. Add a regression case for each change to comparison semantics. Check both source and destination totals, including ambiguous and excluded records. Exercise keyboard navigation and narrow layouts for UI changes.
 
-`npm run benchmark` runs synthetic CSV comparisons with 100,000 and 1,000,000 records per side. For the 12-field fixture, use `npm run benchmark:storage -- 1000000 2 parquet both 0`. The arguments are rows per side (1,000–1,000,000), repetitions (1–10), format (`csv` or `parquet`), storage (`both`, `staged` or `rescan`) and optional partition target (`0` for automatic, `25000`, `125000` or `250000`). Run on an idle machine with room for temporary files. The fixture generator uses the bundled engine and removes the files on exit.
+After a production build, run `node tests/accessibility.mjs` for keyboard checks and axe-core scans. The scanner runs only in the test browser. Run `node tests/privacy.mjs` to check download choices, local processing and session clearing. Use fictional markers in any new privacy checks. Confirm both their absence from summaries and their presence in the appropriate detailed export. Check real assistive technology separately before making a conformance claim.
+
+`npm run benchmark` runs synthetic CSV comparisons with 100,000 and 1,000,000 records per side. The storage benchmark arguments are rows per side (1,000–1,000,000), repetitions (1–10), format (`csv` or `parquet`), storage (`both`, `staged` or `rescan`), partition target (`0` for automatic, `25000`, `125000` or `250000`), width (`10` or `12`) and checks (`pair` or `grouped`). Run on an idle machine with room for temporary files. The fixture generator uses the bundled engine and removes the files on exit.
+
+To repeat the [release benchmarks](docs/architecture.md#release-benchmarks), build once, then run these commands separately.
+
+```sh
+npm run build
+node tests/inventory.mjs
+node tests/storage-benchmark.mjs 10000 2 parquet staged 0 10
+node tests/storage-benchmark.mjs 100000 2 parquet staged
+node tests/storage-benchmark.mjs 1000000 1 parquet rescan
+node tests/storage-benchmark.mjs 1000000 1 parquet rescan 0 12 grouped
+```
 
 The benchmark checks the accounting before reporting timing. It records file sizes, platform, browser, DuckDB version, input shape, first and repeat runs, median and worst duration, sampled DuckDB bytes and expected and observed findings. On Windows it also samples the summed working sets of the isolated browser processes identified before each run. Shared pages can count more than once and processes started later can be missed. Keep these observations separate from DuckDB allocation samples and from any claim about hard memory limits.
 

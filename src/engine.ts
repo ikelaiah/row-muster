@@ -282,12 +282,17 @@ async function connect(db: duckdb.AsyncDuckDB, p: Project) {
   await parameters(con, p)
   return con
 }
-export async function preview(file: File, project: Project) {
+export async function preview(file: File, project: Project, signal: AbortSignal) {
   const p = structuredClone(project)
   delete p.crosswalk
   validate(p, true)
   if (!mapped(p).length) throw new InputError('Map at least one field first.')
+  signal.throwIfAborted()
   const db = database()
+  const stop = () => {
+    void db.terminate()
+  }
+  signal.addEventListener('abort', stop, { once: true })
   try {
     const con = await connect(db, p)
     await stageExport(db, con, p, file, 'src', true)
@@ -296,7 +301,8 @@ export async function preview(file: File, project: Project) {
       .toArray()
       .map((r) => r.toJSON() as Row)
   } finally {
-    await db.terminate()
+    signal.removeEventListener('abort', stop)
+    if (!signal.aborted) await db.terminate()
   }
 }
 async function stageExport(

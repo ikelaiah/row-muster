@@ -219,6 +219,46 @@ button:disabled {
   outline: 3px solid #1d77c5;
   outline-offset: 3px;
 }
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -100px;
+  padding: 10px;
+  background: white;
+  color: #056b62;
+}
+.skip:focus {
+  top: 8px;
+  z-index: 5;
+}
+.scroll:focus-visible {
+  outline-offset: 0;
+}
+.scroll :focus-visible {
+  scroll-margin: 48px 8px 8px;
+}
+#exportReview {
+  width: min(96vw, 560px);
+}
+#exportReview p {
+  margin: 14px 0;
+}
+#exportWarning {
+  color: #87390d;
+  font-weight: 600;
+}
+#exportTotals {
+  color: #fff;
+  background: #056b62;
+}
+#exportCancel {
+  margin-left: auto;
+}
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}
 .actions {
   margin-top: 18px;
 }
