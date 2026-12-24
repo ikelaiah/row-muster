@@ -1,3 +1,5 @@
+import { lineageEditor, eligible } from './lineage-editor'
+import { lineageDemo } from './lineage-demo'
 import { catalogue, dependencies, exportsByName, school, template } from './catalogue'
 import {
   current,
@@ -5,6 +7,8 @@ import {
   exclusion,
   executable,
   metrics,
+  lineageFor,
+  lineageEndpoints,
   names,
   pending,
   plan,
@@ -63,6 +67,7 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
   let filtered: Table[] = []
   const files = new Map<string, File>()
   const results = new Map<string, string>()
+  const lineage = lineageEditor(() => model, files, results, changed, refresh)
   const controls = {
     search: 'findTable',
     side: 'bySide',
@@ -79,9 +84,23 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
     dirty = value
     get('changed').textContent = dirty ? 'Unsaved changes' : 'Local session'
   }
+  function destinations(t: Table) {
+    if (t.side !== 'Source') return ''
+    const plan = lineageFor(t, model.lineage)
+    if (!plan) return current(t).target
+    return lineageEndpoints(plan)
+      .filter((e) => e.side === 'Destination')
+      .map((e) => e.field.table)
+      .join(' · ')
+  }
   function status(t: Table) {
     const d = current(t)
     if (t.side === 'Destination') return files.has(ref(t)) ? 'Bound' : 'No export'
+    const p = lineageFor(t, model.lineage)
+    if (p)
+      return lineageEndpoints(p).every((e) => files.has(e.id))
+        ? (results.get(t.name) ?? 'Not run')
+        : 'No export'
     if (!executable(d))
       return ['In scope', 'Partial'].includes(d.scope) && !d.target ? 'No target' : 'Planning only'
     if (!files.has(ref(t)) || !files.has('Destination/' + d.target)) return 'No export'
@@ -89,7 +108,7 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
   }
   function refresh() {
     changed(dirty)
-    const m = metrics(model.tables)
+    const m = metrics(model.tables, model.lineage)
     const warnings = dependencies(model.tables)
     const src = model.tables.filter((t) => t.side === 'Source')
     const summary = [
@@ -131,7 +150,9 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
         return false
       return (
         !term ||
-        [t.name, d.target, d.reason, d.owner, ...names(t)].some((v) => v.toLowerCase().includes(term))
+        [t.name, destinations(t), d.reason, d.owner, ...names(t)].some((v) =>
+          v.toLowerCase().includes(term)
+        )
       )
     })
     page = Math.min(page, Math.max(0, Math.ceil(filtered.length / perPage) - 1))
@@ -160,6 +181,8 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
       actions.append(button('Details', () => details(t, warnings.get(t) ?? [])))
       if (source) {
         actions.append(button('Scope', () => classify([t])))
+        if (eligible(t, 'Split') || eligible(t, 'Merge'))
+          actions.append(button('Lineage', () => lineage.open(t)))
         if (executable(d))
           actions.append(
             button(t.mapping ? 'Review' : 'Map', () => {
@@ -178,7 +201,7 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
         t.rows?.toLocaleString() ?? '—',
         tag,
         source ? d.treatment : '—',
-        d.target || '—',
+        destinations(t) || '—',
         status(t),
         actions
       ])
@@ -274,6 +297,8 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
   }
 
   function bind(id: string, file?: File) {
+    for (const p of model.lineage ?? [])
+      if (lineageEndpoints(p).some((e) => e.id === id)) lineage.invalidate(p)
     if (file) files.set(id, file)
     else files.delete(id)
     for (const t of model.tables)
@@ -297,6 +322,10 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
       refresh()
     }
     get('removeTable').onclick = () => {
+      if (lineageFor(t, model.lineage)) {
+        get('binding').textContent = 'Remove this table from its lineage plan first.'
+        return
+      }
       if (
         t.side === 'Destination' &&
         model.tables.some((o) => o.history.some((d) => d.target === t.name))
@@ -453,9 +482,36 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
             mapping: keep && o.mapping ? { ...o.mapping, exclude: exclusion(o, update) } : null
           }
         })
-        const candidate = validateInventory({ ...model, tables: updated })
+        const affected = (model.lineage ?? []).filter((p) => tables.some((t) => lineageFor(t, [p])))
+        const nextModel = { ...model, tables: updated }
+        const incompatible = affected.filter((p) => {
+          const sources = lineageEndpoints(p).filter((e) => e.side === 'Source')
+          return sources.some((e) => {
+            const table = updated.find((o) => ref(o) === e.id)!
+            const target = current(table).target
+            return (
+              !eligible(table, p.kind) ||
+              (!!target &&
+                !(p.kind === 'Split'
+                  ? p.members.some((m) => m.table === target)
+                  : p.anchor.table === target))
+            )
+          })
+        })
+        if (incompatible.length) {
+          if (
+            !confirm(
+              'This change removes ' + incompatible.length + ' incompatible lineage plans. Continue?'
+            )
+          )
+            return
+          nextModel.lineage = model.lineage!.filter((p) => !incompatible.includes(p))
+          if (!nextModel.lineage.length) delete nextModel.lineage
+        }
+        const candidate = validateInventory(nextModel)
         if (removed && !confirm('This change removes ' + removed + ' incompatible mappings. Continue?'))
           return
+        affected.forEach(lineage.invalidate)
         model = candidate
         tables.forEach((o) => results.delete(o.name))
         selected = []
@@ -519,7 +575,7 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
         t.rows,
         t.side === 'Source' ? d.scope : '',
         t.side === 'Source' ? d.treatment : '',
-        d.target,
+        destinations(t),
         d.column,
         d.equals,
         d.reason,
@@ -557,6 +613,16 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
   const replace = () => !dirty || confirm('Replace the inventory and discard unsaved changes?')
   get('newMigration').onclick = () => {
     if (replace()) load(empty())
+  }
+  get('lineageDemo').onclick = () => {
+    if (!replace()) return
+    const example = lineageDemo()
+    load(example.project)
+    for (const [id, file] of example.files) bind(id, file)
+    changed()
+    refresh()
+    message('Fictional invoices and receipts. Use Record lineage to review either plan.')
+    lineage.open()
   }
   get('school').onclick = () => {
     if (!replace()) return

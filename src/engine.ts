@@ -41,7 +41,7 @@ export const categories = [
   'Excluded'
 ]
 
-async function query(con: Connection, sql: string, args: (string | null)[] = []) {
+export async function query(con: Connection, sql: string, args: (string | null)[] = []) {
   const statement = await con.prepare(sql)
   try {
     return (await statement.query(...args)).toArray().map((row) => row.toJSON() as Row)
@@ -79,7 +79,7 @@ async function parameters(con: Connection, p: Project) {
   }
 }
 
-async function fingerprint(file: File, signal: AbortSignal) {
+export async function fingerprint(file: File, signal: AbortSignal) {
   const chunk = 4 * 1024 * 1024
   const digests = new Uint8Array(32 * Math.ceil(file.size / chunk))
   for (let start = 0; start < file.size; start += chunk) {
@@ -245,14 +245,18 @@ function investigator(con: Connection, p: Project) {
   }
 }
 
-async function connect(db: duckdb.AsyncDuckDB, p: Project) {
+export function database() {
+  return new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), new Worker(workerUrl))
+}
+
+export async function connect(db: duckdb.AsyncDuckDB, p?: Project) {
   await db.instantiate(wasm)
   await db.open({ path: ':memory:', query: { castBigIntToDouble: true } })
   const con = await db.connect()
   await con.query(
     "set memory_limit='1200MB'; set temp_directory=''; set autoinstall_known_extensions=false; set autoload_known_extensions=false"
   )
-  await parameters(con, p)
+  if (p) await parameters(con, p)
   return con
 }
 export async function preview(file: File, project: Project) {
@@ -260,7 +264,7 @@ export async function preview(file: File, project: Project) {
   delete p.crosswalk
   validate(p, true)
   if (!mapped(p).length) throw new InputError('Map at least one field first.')
-  const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), new Worker(workerUrl))
+  const db = database()
   try {
     const con = await connect(db, p)
     await db.registerFileHandle('src.csv', file, duckdb.DuckDBDataProtocol.BROWSER_FILEREADER, true)
@@ -292,7 +296,7 @@ export async function profileOnly(
   p.exclude = null
   validate(p, true)
   signal.throwIfAborted()
-  const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), new Worker(workerUrl))
+  const db = database()
   const stop = () => {
     void db.terminate()
   }
@@ -342,7 +346,7 @@ export async function reconcile(
     throw new InputError('Bind the crosswalk CSV with the saved columns in their original order.')
   signal.throwIfAborted()
   if (!crypto.subtle) throw new InputError('Use localhost or HTTPS for file fingerprinting.')
-  const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), new Worker(workerUrl))
+  const db = database()
   let closed = false
   function close() {
     if (closed) return

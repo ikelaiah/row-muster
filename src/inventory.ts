@@ -36,6 +36,7 @@ export type Inventory = {
   format: 'row-muster/2'
   name: string
   tables: Table[]
+  lineage?: LineagePlan[]
   views: { name: string; filter: View }[]
 }
 export const states = [
@@ -118,7 +119,7 @@ export function checkDecision(t: Table, d: Decision, targets: Map<string, Table>
 
 // Validate the whole graph before replacing the live session. Run results and files never enter it.
 export function validateInventory(p: Inventory) {
-  shape(p, ['format', 'name', 'tables', 'views'])
+  shape(p, ['format', 'name', 'tables', 'views', ...(p?.lineage !== undefined ? ['lineage'] : [])])
   check(
     p.format === 'row-muster/2' && label(p.name) && Array.isArray(p.tables) && Array.isArray(p.views),
     'Invalid migration project or name.'
@@ -160,6 +161,7 @@ export function validateInventory(p: Inventory) {
       )
     }
   }
+  if (p.lineage !== undefined) validateLineage(p.tables, p.lineage)
   const views = new Set<string>()
   for (const view of p.views) {
     shape(view, ['name', 'filter'])
@@ -210,7 +212,7 @@ export function fromHeaders(side: Side, name: string, columns: string[]): Table 
   }
 }
 
-export function metrics(tables: Table[]) {
+export function metrics(tables: Table[], plans?: LineagePlan[]) {
   const sources = tables.filter((t) => t.side === 'Source')
   const scoped = sources.filter((t) => included(current(t)))
   return {
@@ -220,6 +222,103 @@ export function metrics(tables: Table[]) {
     included: scoped.length,
     partial: scoped.filter((t) => current(t).scope === 'Partial').length,
     excluded: sources.filter((t) => current(t).scope === 'Out of scope').length,
-    targeted: scoped.filter((t) => current(t).target).length
+    targeted: scoped.filter((t) => current(t).target || lineageFor(t, plans)).length
+  }
+}
+
+// The anchor is the one side of the relationship. An empty via list requests a link CSV.
+export type Endpoint = { table: string; key: string[]; value: string; amount: string }
+export type Member = Endpoint & { via: string[]; confirm: boolean; min: number; max: number }
+export type LineagePlan = {
+  name: string
+  kind: 'Split' | 'Merge'
+  anchor: Endpoint
+  members: Member[]
+  tolerance: string
+}
+
+export function lineageEndpoints(p: LineagePlan) {
+  return [p.anchor, ...p.members].map((field, i) => {
+    const side: Side = (i === 0) === (p.kind === 'Split') ? 'Source' : 'Destination'
+    return { field, side, id: side + '/' + field.table }
+  })
+}
+
+export function lineageFor(t: Table, plans: LineagePlan[] = []) {
+  return plans.find((p) => lineageEndpoints(p).some((e) => e.id === ref(t)))
+}
+
+function validateLineage(tables: Table[], plans: LineagePlan[]) {
+  check(Array.isArray(plans), 'Invalid lineage plans.')
+  const byId = new Map(tables.map((t) => [ref(t), t]))
+  const used = new Set<string>(),
+    titles = new Set<string>()
+  for (const p of plans) {
+    shape(p, ['name', 'kind', 'anchor', 'members', 'tolerance'])
+    check(
+      label(p.name) &&
+        !titles.has(p.name) &&
+        ['Split', 'Merge'].includes(p.kind) &&
+        Array.isArray(p.members) &&
+        p.members.length > 0,
+      'Give each lineage plan a unique name, a direction and at least one member table.'
+    )
+    titles.add(p.name)
+    const fields = ['table', 'key', 'value', 'amount']
+    shape(p.anchor, fields)
+    for (const m of p.members) shape(m, [...fields, 'via', 'confirm', 'min', 'max'])
+    check(
+      typeof p.tolerance === 'string' &&
+        /^[0-9]{1,16}([.][0-9]{1,2})?$/.test(p.tolerance) &&
+        (p.anchor.amount || p.tolerance === '0'),
+      'Use a nonnegative tolerance with up to two decimal places. Use 0 without a sum.'
+    )
+    for (const [i, { id, side, field: f }] of lineageEndpoints(p).entries()) {
+      const t = byId.get(id)
+      check(
+        t && label(f.table) && !used.has(id),
+        'Choose an existing table only once across lineage plans.'
+      )
+      used.add(id)
+      const columns = names(t)
+      const valid = (a: string[]) =>
+        Array.isArray(a) && a.every((k) => columns.includes(k)) && new Set(a).size === a.length
+      check(valid(f.key) && f.key.length > 0, 'Choose a unique record key for each table.')
+      for (const k of ['value', 'amount'] as const)
+        check(
+          (f[k] === '' || columns.includes(f[k])) && !!f[k] === !!p.anchor[k],
+          'Configure the same checks on every table. Select all value fields or none, and all amounts or none.'
+        )
+      if (i) {
+        const m = p.members[i - 1]
+        check(
+          typeof m.confirm === 'boolean' &&
+            valid(m.via) &&
+            (!m.via.length ? !m.confirm : m.via.length === p.anchor.key.length),
+          'Choose one parent column per anchor key component, in the same order.'
+        )
+        check(
+          Number.isSafeInteger(m.min) &&
+            Number.isSafeInteger(m.max) &&
+            m.min >= 0 &&
+            m.max >= Math.max(1, m.min),
+          'Use whole-number link limits with maximum at least 1 and at least the minimum.'
+        )
+      }
+      if (side === 'Source') {
+        const d = current(t)
+        check(
+          included(d) && d.treatment === (p.kind === 'Split' ? 'Split' : 'Consolidated'),
+          'Set each participating source to In scope or Partial and select Split or Consolidated under Scope.'
+        )
+        check(
+          !d.target ||
+            (p.kind === 'Split'
+              ? p.members.some((m) => m.table === d.target)
+              : p.anchor.table === d.target),
+          'Include the destination assigned under Scope.'
+        )
+      }
+    }
   }
 }

@@ -2,7 +2,7 @@
 
 **Account for every row.** Compare CSV exports before and after a migration, investigate differences and check whether the migrated data still meets your business rules.
 
-[Open Row Muster](https://ikelaiah.github.io/row-muster/) · [Download v0.4.0](https://github.com/ikelaiah/row-muster/releases/tag/v0.4.0) · [User guide](docs/user-guide.md) · [Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md)
+[Open Row Muster](https://ikelaiah.github.io/row-muster/) · [Latest public release](https://github.com/ikelaiah/row-muster/releases/latest) · [User guide](docs/user-guide.md) · [Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md)
 
 ## Two exports. 10,000 rows each. What went wrong?
 
@@ -17,6 +17,7 @@ Choose **Mismatch** under **Investigate**, then **Inspect** student `0000025`. T
 | Question | Where to start |
 | --- | --- |
 | Which tables are in scope, and who agreed to exclusions? | **Migration inventory** records decisions, owners, reasons and dependencies. |
+| Did one invoice become the right tuition and fee entries? | **Record lineage** traces splits and merges, checks relationships and reconciles group totals. |
 | Did a field get renamed, reformatted or assigned a new ID? | **Map fields** previews transformations and validates identifier crosswalks, including composite keys. |
 | Are zeros disappearing or amounts losing precision? | **Advanced profiling** compares column distributions and highlights risks to investigate. |
 | Does every active student have a valid enrolment? | **Business rules** checks each applicable record against a related export. |
@@ -25,6 +26,14 @@ Choose **Mismatch** under **Investigate**, then **Inspect** student `0000025`. T
 **Try rules demo** compares identical student files. The records match, but one student lacks a valid enrolment. The rules panel shows the evidence separately from the row counts.
 
 ![Business rule results with a missing enrolment, a balance warning and matching campus totals](docs/images/rules.png)
+
+## Trace a split or merge
+
+In v0.5.0, choose **Migration inventory → Load lineage demo**. Approve the invoice plan and select **Reconcile lineage**. Trace invoice `002`. Its two parts add up to the original 90.00, but one fee is assigned to the wrong student. Switch plans to see five payments combine into two receipts.
+
+![A split invoice with equal totals and a fee assigned to another student](docs/images/lineage.png)
+
+[Configure record lineage](docs/user-guide.md#trace-a-split-or-merge)
 
 ## Run a local copy
 
@@ -42,7 +51,7 @@ Row Muster runs in your browser. It reads selected files locally and has no appl
 
 Save your project before closing the tab. Project files keep definitions and settings. Rebind CSV files when reopening them. Reports can reveal schema names, business rules and fingerprints. Exception CSVs include record values.
 
-Version 0.4.0 compares one source and destination pair at a time. Split and consolidation decisions can be documented in the inventory. Their row lineage still needs separate verification. Large exports must fit in browser memory. A successful comparison covers only the supplied data, configured mappings and checks.
+Quick compare checks one table pair. Lineage plans check one-to-many splits and many-to-one merges using explicit keys, link limits and selected values. Many-to-many flows and chained transformations require separate verification. Large exports must fit in browser memory. A successful comparison covers only the supplied data, configured mappings and checks.
 
 ## Build from source
 

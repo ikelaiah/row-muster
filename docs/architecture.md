@@ -33,6 +33,14 @@ flowchart TD
 5. The engine partitions key groups by hash using a target of 125,000 rows per batch. Exact key equality determines membership. Repeated source keys and conflicting destination copies remain unresolved. Identical extra destination copies are counted separately. For each export the sum of row dispositions must equal its input count or the result is withheld.
 6. [Exports](../src/export.ts) separate aggregate reports from row-level CSV evidence. The UI pages exception groups and retrieves supporting records on demand. A blocking rule failure can fail a run with no reconciliation exceptions.
 
+## Split and merge accounting
+
+An optional `lineage` array in a migration project stores named plans. [Inventory validation](../src/inventory.ts) checks table membership, compatible scope decisions, key shapes, per-table link limits and configured checks. [The editor](../src/lineage-editor.ts) retains related file bindings only in the session. Changing a participating export or decision invalidates results for every source in that plan.
+
+[The lineage engine](../src/lineage.ts) uses the same in-memory worker configuration and fingerprinting as quick comparisons. Each row carries its table number, input ordinal, exact quoted key tuple, anchor key and selected values. The ordinal locates evidence and never establishes a relationship. Link CSVs are validated against table-specific identity counts before joining. A member with multiple candidate parents cannot multiply the input or be assigned by row order.
+
+One group contains one anchor and the contributing rows from each member table. Group checks use the declared cardinality bounds, a common exact value and an optional decimal sum across all members. Partial source exclusions are accounted for separately. The engine checks the physical input and output counts for each table before returning results. [The investigator](../src/lineage-results.ts) pages data rows and link entries together while keeping their counts separate. The evidence CSV carries the full selected detail. Summary reports omit record values.
+
 ## Resource limits and privacy
 
 The worker uses an in-memory database with a 1,200 MB DuckDB memory limit, a disabled temporary directory and extension autoloading disabled. Browser, UI and WebAssembly allocations add overhead. Batching limits intermediate comparisons, while staged data, high-cardinality histograms and large failure sets still require memory. CSV downloads also need room for the resulting Blob.

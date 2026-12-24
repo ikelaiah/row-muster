@@ -15,7 +15,7 @@
     <header>
       <div>
         <img src="/mark.svg" alt="" width="30" /><strong>Row Muster</strong
-        ><span>Account for every row.</span><small>Local session &nbsp; · &nbsp; v0.4.0</small>
+        ><span>Account for every row.</span><small>Local session &nbsp; · &nbsp; v0.5.0</small>
       </div>
     </header>
     <main>
@@ -34,11 +34,13 @@
           <label>Project name <input id="migrationName" maxlength="160" /></label>
           <span id="changed"></span>
           <button id="school">Load school inventory</button>
+          <button id="lineageDemo">Load lineage demo</button>
           <button id="register">Export register</button>
         </div>
         <section class="inventory-panel">
           <div class="bar">
             <h2>Tables and scope</h2>
+            <button id="openLineage">Record lineage</button>
             <select aria-label="Import side" id="side">
               <option>Source</option>
               <option>Destination</option>
@@ -121,11 +123,109 @@
             <button id="backPage">Previous</button><button id="forwardPage">Next</button>
           </div>
           <p>
-            Session results cover individual mapped pairs only. Split, consolidation and replacement
-            plans require separate verification. Saving a project omits all data rows and run results.
+            Use Record lineage for splits and consolidations. Replacement plans require separate
+            verification. Saving a project omits all data rows and run results.
           </p>
         </section>
       </div>
+      <dialog id="lineage" aria-labelledby="lineageTitle">
+        <div class="bar">
+          <h2 id="lineageTitle">Record lineage</h2>
+          <button id="closeLineage">Close</button>
+        </div>
+        <fieldset id="lineageSetup">
+          <div class="bar">
+            <select aria-label="Lineage plan" id="lineagePlans"></select>
+            <button id="newSplit">New split</button><button id="newMerge">New merge</button>
+          </div>
+          <p id="lineageHint"></p>
+          <div id="planEditor" hidden>
+            <div class="bar">
+              <label>Plan name <input id="lineageName" maxlength="160" /></label>
+              <label>Sum tolerance <input id="lineageTolerance" inputmode="decimal" /></label>
+              <button id="removePlan">Delete plan</button>
+            </div>
+            <p>
+              Choose unique record keys in order. Each member points to one anchor. Use the same exact
+              value across a group, reconcile its amounts, or both. Choose Columns + CSV to check
+              recorded parent keys against independent links. Links alone leave verification incomplete.
+            </p>
+            <div id="lineageFields"></div>
+            <div class="bar">
+              <button id="addMember">Add member table</button><button id="savePlan">Keep plan</button>
+              <span>Use Save project in the inventory to download plans.</span>
+            </div>
+            <label
+              ><input id="approveLineage" type="checkbox" /> I approve these keys, checks, link limits
+              and exclusions.</label
+            >
+          </div>
+        </fieldset>
+        <div class="bar">
+          <button id="runLineage" disabled>Reconcile lineage</button
+          ><button id="stopLineage" hidden>Cancel</button>
+          <p id="lineageStatus" role="status"></p>
+        </div>
+        <div id="lineageResults" hidden>
+          <div class="bar">
+            <h2>Record accounting</h2>
+            <button id="lineageHtml">HTML report</button><button id="lineageJson">JSON results</button
+            ><button id="lineageCsv">Evidence CSV</button>
+          </div>
+          <p>
+            Every physical row is counted once. A failed group affects each participating record. Link
+            CSV entries are separate. Evidence CSV includes all keys and checked values.
+          </p>
+          <div class="scroll" tabindex="0" role="region" aria-label="Lineage accounting">
+            <table>
+              <thead>
+                <tr>
+                  <th>Export</th>
+                  <th>Table</th>
+                  <th>Verified</th>
+                  <th>Excluded</th>
+                  <th>Pending</th>
+                  <th>Exceptions</th>
+                  <th>Total</th>
+                </tr>
+              </thead>
+              <tbody id="lineageLedger"></tbody>
+            </table>
+          </div>
+          <div class="bar">
+            <h2>Trace records</h2>
+            <select id="traceFilter" aria-label="Filter record status"></select>
+            <input
+              id="traceSearch"
+              type="search"
+              aria-label="Search record or anchor key"
+              placeholder="Record or anchor key"
+            />
+            <button id="traceBack" hidden>Back to list</button>
+          </div>
+          <p id="traceCaption" role="status"></p>
+          <div class="scroll" tabindex="0" role="region" aria-label="Lineage evidence">
+            <table>
+              <thead>
+                <tr>
+                  <th>Table · row</th>
+                  <th>Record key</th>
+                  <th>Anchor key</th>
+                  <th>Finding</th>
+                  <th>Value</th>
+                  <th>Amount</th>
+                  <th>Anchor / members</th>
+                  <th>Trace</th>
+                </tr>
+              </thead>
+              <tbody id="traceRows"></tbody>
+            </table>
+          </div>
+          <div class="bar">
+            <button id="tracePrev">Previous</button><button id="traceNext">Next</button>
+          </div>
+        </div>
+      </dialog>
       <dialog id="decision" aria-labelledby="decisionTitle">
         <form id="decisionForm">
           <h2 id="decisionTitle">Set scope</h2>

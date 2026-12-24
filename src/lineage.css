@@ -1,0 +1,118 @@
+#lineage {
+  width: min(1160px, 96vw);
+  margin: auto;
+  max-height: 94vh;
+}
+#lineage .bar {
+  margin: 14px 0;
+}
+#lineage .bar:first-child {
+  margin-top: 0;
+}
+#lineage .bar > *,
+#lineage label {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+#lineageStatus {
+  margin: 0;
+  font-weight: 650;
+}
+#lineage [data-state='Matched'] {
+  color: #006355;
+}
+#lineageStatus[data-state='Exceptions'],
+#lineageStatus[data-state='Incomplete'] {
+  color: #913709;
+}
+#lineage .bar span,
+#lineageFields p {
+  font-size: 13px;
+  color: #475e70;
+}
+#lineageTolerance {
+  width: 7em;
+}
+#runLineage,
+#openLineage {
+  background: #056b62;
+  color: white;
+  border-color: transparent;
+}
+#lineageFields fieldset {
+  margin-top: 14px;
+  background: #f6fafb;
+  border: 1px solid #cadde1;
+  padding: 14px;
+  border-radius: 7px;
+}
+#lineageFields legend {
+  font-weight: 700;
+  font-size: 14px;
+  color: #076458;
+}
+#lineageFields fieldset > div {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  align-items: end;
+}
+#lineageFields input,
+#lineageFields select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  font-weight: 400;
+}
+#lineageFields button {
+  justify-self: start;
+}
+#lineageFields input[type='file'] {
+  font-size: 12px;
+}
+#lineage #lineageResults {
+  border-top: 1px solid #cadde1;
+  padding-top: 15px;
+}
+#lineage .scroll {
+  max-height: 46vh;
+}
+#traceRows td:nth-child(4) {
+  min-width: 14rem;
+}
+#traceRows button {
+  white-space: nowrap;
+}
+#traceRows td:last-child {
+  min-width: 6rem;
+}
+#planEditor > .bar {
+  margin-top: 14px;
+}
+#planEditor > label {
+  display: block;
+  margin: 14px 0 4px;
+}
+#traceRows td:first-child,
+#traceRows td:nth-child(2),
+#traceRows td:nth-child(3) {
+  min-width: 7rem;
+  white-space: pre-wrap;
+}
+#lineageLedger td:first-child {
+  white-space: nowrap;
+}
+#lineageLedger td:nth-child(2) {
+  min-width: 8rem;
+}
+#lineageLedger tr.total {
+  background: #edf3f7;
+  font-weight: 700;
+}
+#lineageLedger td:nth-child(n + 3) {
+  text-align: right;
+}
+#lineageLedger th:nth-child(n + 3) {
+  text-align: right;
+}

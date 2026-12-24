@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0](https://github.com/ikelaiah/row-muster/releases/tag/v0.5.0) · Record lineage
+
+- Run split and merge plans in the migration inventory. Follow a record through one or more tables using composite keys, a link CSV or both.
+- Check per-table link counts, exact values and decimal totals. Keep missing links, duplicate identities, conflicting evidence and unverified groups visible.
+- Trace groups in either direction and export separate source and destination accounting, HTML or JSON summaries and detailed CSV evidence.
+- Try the fictional invoice split and payment merge in **Migration inventory → Load lineage demo**.
+
+Open the [live app](https://ikelaiah.github.io/row-muster/) or extract **row-muster-0.5.0-static.zip** and serve it on localhost or HTTPS. The release includes a SHA-256 checksum. See the [lineage walkthrough](https://github.com/ikelaiah/row-muster/blob/v0.5.0/docs/user-guide.md#trace-a-split-or-merge) for setup and examples.
+
+The new optional lineage plans are saved in migration projects. Earlier projects remain readable. Keep a separate copy for older builds before adding a plan.
+
+Lineage supports one-to-many splits and many-to-one merges. Many-to-many relationships and chained migrations still require separate verification.
+
 ## [0.4.0](https://github.com/ikelaiah/row-muster/releases/tag/v0.4.0) · First public release
 
 Row Muster checks migration exports in the browser. Open the [live app](https://ikelaiah.github.io/row-muster/) and choose **Run school demo** to investigate a migration where equal row counts hide missing students.

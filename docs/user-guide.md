@@ -62,8 +62,46 @@ A blocking failure prevents a clean result. Warnings remain visible separately. 
 
 1. Select **Migration inventory**. Choose a side, then **Add CSV exports** or **Import catalogue**. The catalogue accepts CSV or a JSON array with a row per column. Supply `table` and `column`. Optional fields are `schema`, `type`, `key`, `constraint`, `reference` and `rows`. Preserve export column order.
 2. Under **Details**, review dependencies and bind the table export. Use **Scope** to record a decision, target, owner and reason. Partial scope uses an exact source exclusion. Use **Set scope** for a selection of tables.
-3. **Direct** and **Transformed** decisions with a single target support comparison. Use **Map** or **Review**. Other treatments remain planning decisions. Returning to the inventory retains valid mapping edits in the session.
+3. **Direct** and **Transformed** decisions with a single target support comparison. Use **Map** or **Review**. For **Split** and **Consolidated** decisions use **Lineage**. Returning to the inventory retains valid mapping edits in the session.
 4. **Export register** downloads the table register. **Save project** retains mapping definitions, views and decision history. You can also move a quick comparison into a new inventory with **Copy to inventory**.
+
+## Trace a split or merge
+
+Under **Migration inventory**, select **Load lineage demo** to explore a separate fictional inventory. Save your existing inventory first. Approve the invoice plan, select **Reconcile lineage** and choose **Trace** on invoice `002`.
+
+![Invoice 002 has a 90.00 balance, including a fee assigned to the wrong student](images/lineage.png)
+
+The source has four invoices. One is verified, one has a misassigned fee, one lacks a required fee and one is intentionally excluded. The destination has six records, including a fee pointing to a missing invoice. Select the **Card and cash → receipts** plan to verify a successful merge of five payments into two receipts.
+
+### Build a plan from your exports
+
+1. Add exports to both sides of the inventory. For each participating source choose **Scope**, mark it **In scope** or **Partial**, set **Split** or **Consolidated** and document the decision. A destination recorded under Scope must be included in the plan. For partial scope, excluded records stay in the accounting.
+2. Select **Lineage** on the source row or **Record lineage** above the inventory. Choose **New split** or **New merge** if needed. The **anchor** is the single-record side of each group. A split uses one source anchor and destination members. A merge uses a destination anchor and source members. A table belongs to at most one lineage plan.
+3. Choose a unique text key on each table. Add key columns for composite identities. Matching is exact and preserves leading zeros. Use **Add member table** to include further outputs or contributors. To split a record into several rows of the same table, add that table once and set the minimum and maximum number of rows per anchor. Set both to 2 if exactly two rows must exist. Each group requires at least one participating member overall.
+4. Choose the evidence for each member table. **Columns** reads the anchor key from the member export. **Link CSV** supplies the relationship externally. **Columns + CSV** checks that the recorded assignment agrees with independent evidence. Every participating member needs one unambiguous parent. Keys are scoped to their table.
+5. Select **Exact value** on every table to require a common nonblank value, such as student ID. Select **Amount to sum** on every table to compare the anchor amount to the combined member amounts. The absolute tolerance is inclusive. Use up to two decimal places, with no currency symbols or thousands separators. Leave the tolerance at zero without amounts. At least one of these checks is needed to verify a group.
+6. **Keep plan** retains the configuration in the inventory. Approving and running also keeps it. Select **Save project** after closing the dialog to download the inventory. Rebind exports under **Details** and select any link CSVs again when reopening.
+
+### Prepare link evidence
+
+Use one UTF-8 CSV per member table in the exact column order shown in the editor. For an invoice keyed by campus and number, and a fee keyed by entry ID, the format is shown below.
+
+```csv
+anchor_1,anchor_2,member_1
+North,001,F1
+North,001,F2
+South,001,F3
+```
+
+For a merge, the destination receipt key goes first and each source payment key follows. A repeated pair or conflicting parent is an exception. A CSV link to an excluded or unknown record also fails. Do not include the excluded member in the link CSV.
+
+### Investigate a result
+
+Each physical row has one disposition. Source and destination totals can legitimately differ. A group exception affects all its participating records, so six affected records need not mean six separate causes. Link CSV entries are counted independently. A missing or ambiguous key cannot verify a record. Links without value or amount checks leave groups pending. An empty export cannot yield a clean result.
+
+**Trace** opens the full group even when the current filter shows only exceptions. Record numbers start at 1 after the header. The two totals always show the anchor first. **Back to list** restores the filter. **HTML report** and **JSON results** contain the configuration, counts, decisions and fingerprints. **Evidence CSV** includes all records and supplied links, even outside the current filter. Treat it as sensitive.
+
+Lineage uses original text and exact decimal amounts. It checks the selected relationship and values only. Run other transformations and business rules separately. Many-to-many graphs and chains across successive migrations are outside this version.
 
 ## Read and retain evidence
 
