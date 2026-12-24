@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.*
+*.log
+*.rowmuster.json
+*.csv
+playwright-report/
+test-results/
+.DS_Store

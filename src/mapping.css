@@ -1,0 +1,65 @@
+.mapping-actions,
+.identity,
+#suggestions {
+  margin-block: 16px;
+}
+.identity {
+  background: #edf5f4;
+  padding: 14px;
+  border-left: 3px solid #057165;
+}
+#walkSetup label {
+  display: block;
+  margin: 12px 0;
+}
+#walkSetup .scroll {
+  background: white;
+}
+#walkNote {
+  font-weight: 600;
+  margin-right: 12px;
+}
+#fields .parameters {
+  font-size: 12px;
+  color: #42596c;
+  min-width: 140px;
+  max-width: 290px;
+}
+#fields .parameters label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 4px 0;
+}
+#fields .parameters input {
+  width: 100%;
+  min-width: 90px;
+  flex: 1;
+}
+#fields .parameters select {
+  max-width: 180px;
+}
+#fields td:first-child button {
+  display: block;
+  font-size: 12px;
+  margin-top: 6px;
+}
+#fields td:nth-child(4) select {
+  min-width: 130px;
+}
+#linkStats {
+  font-weight: 600;
+}
+#linkRows td,
+#previewRows td {
+  white-space: pre-wrap;
+}
+#walkResults {
+  border-top: 3px solid #056b62;
+}
+#suggestions summary {
+  padding: 8px 0;
+}
+#previewRows td {
+  min-width: 110px;
+}

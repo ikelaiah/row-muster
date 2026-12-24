@@ -1,0 +1,45 @@
+# Contributing to Row Muster
+
+For a bug report, include your browser version, steps to reproduce, expected behaviour and the smallest fictional example that demonstrates the problem. Keep real exports, reports, identifiers, credentials and private schema names out of issues, screenshots and commits.
+
+## Local setup
+
+Install Node.js 24 and npm. From the repository root, run the following commands.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the localhost address printed by Vite. For a production build use `npm run build` and `npm run preview`. See [Architecture](docs/architecture.md) for module responsibilities and data handling.
+
+## Verification
+
+`npm test` builds the production site and runs the Playwright suites. The default browser channel is Microsoft Edge. For the same Chromium channel used in CI, install the browser and set the environment variable before running tests.
+
+```sh
+npx playwright install chromium
+BROWSER_CHANNEL=chromium npm test
+```
+
+In PowerShell use the following commands.
+
+```powershell
+npx playwright install chromium
+$env:BROWSER_CHANNEL = 'chromium'
+npm test
+```
+
+The suites use local preview servers and fictional data. They cover business checks, transformations, crosswalks, inventories, reconciliation, evidence and project round trips. Add a regression case for each change to comparison semantics. Check both source and destination totals, including ambiguous and excluded records. Exercise keyboard navigation and narrow layouts for UI changes.
+
+`npm run benchmark` also runs synthetic comparisons with 100,000 and 1,000,000 records per side. It writes temporary files and can require substantial memory. Record the browser, system, dataset shape and enabled checks when reporting measurements.
+
+## Propose a change
+
+- Name branches `<type>/<scope>/<description>`, for example `fix/mapping/preserve-empty-text`.
+- Use Conventional Commits, for example `fix(mapping): preserve empty text in previews`.
+- Keep the existing project formats readable and validate imported input. Preserve local processing and make new external dependencies explicit.
+- Update the user guide for behaviour changes. Run `npm test` and `git diff --check`. Leave build output and local data out of the commit.
+- Explain the motivation, test results, compatibility impact and remaining risks in the pull request. Link any related issue.
+
+Contributions are distributed under the [MIT licence](LICENSE).

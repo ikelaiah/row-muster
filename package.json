@@ -1,0 +1,29 @@
+{
+  "name": "row-muster",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preview": "vite preview --host 127.0.0.1",
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build --base=./ && node scripts/notices.mjs",
+    "test": "npm run build && node tests/validation.mjs && node tests/mapping.mjs && node tests/inventory.mjs && node tests/browser.mjs",
+    "benchmark": "npm run build && node tests/browser.mjs --benchmark"
+  },
+  "dependencies": {
+    "@duckdb/duckdb-wasm": "1.32.0",
+    "apache-arrow": "17.0.0"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.5"
+  },
+  "version": "0.4.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ikelaiah/row-muster.git"
+  },
+  "homepage": "https://ikelaiah.github.io/row-muster/",
+  "description": "Compare CSV exports and account for every row during a data migration."
+}

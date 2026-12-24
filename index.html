@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'"
+    />
+    <title>Row Muster · Reconciliation workspace</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <img src="/mark.svg" alt="" width="30" /><strong>Row Muster</strong
+        ><span>Account for every row.</span><small>Local session &nbsp; · &nbsp; v0.4.0</small>
+      </div>
+    </header>
+    <main>
+      <div class="bar">
+        <h1 id="title">Reconciliation workspace</h1>
+        <button id="newMigration" hidden>New project</button>
+        <button id="open">Open project</button><input id="project" type="file" accept=".json" hidden />
+        <button id="save" disabled>Save project</button><button id="clear">Clear session</button>
+      </div>
+      <nav aria-label="Workspace">
+        <button id="showQuick" aria-pressed="true">Quick compare</button>
+        <button id="showInventory" aria-pressed="false">Migration inventory</button>
+      </nav>
+      <div id="inventory" hidden>
+        <div class="bar project-line">
+          <label>Project name <input id="migrationName" maxlength="160" /></label>
+          <span id="changed"></span>
+          <button id="school">Load school inventory</button>
+          <button id="register">Export register</button>
+        </div>
+        <section class="inventory-panel">
+          <div class="bar">
+            <h2>Tables and scope</h2>
+            <select aria-label="Import side" id="side">
+              <option>Source</option>
+              <option>Destination</option>
+            </select>
+            <button id="catalogue">Import catalogue</button
+            ><input id="catalogueFile" type="file" accept=".csv,.json" hidden />
+            <button id="exports">Add CSV exports</button
+            ><input id="exportsFile" type="file" multiple accept=".csv" hidden />
+          </div>
+          <details>
+            <summary>Import formats and project storage</summary>
+            <p>
+              Choose a side, then import a UTF-8 CSV or JSON array with one entry per column. Required
+              fields are table and column. Optional fields are schema, type, key, constraint, reference
+              (schema.table.column) and rows (estimate). Column order must match the export. Other fields
+              are ignored.
+            </p>
+            <p>
+              Import catalogues first. Add CSV exports uses filenames as table names, including any
+              schema prefix. Use Details to bind a differently named file. Projects save metadata, views,
+              decisions and mappings. Rebind CSV files and rerun comparisons each session.
+            </p>
+            <button id="template">Download sample catalogue</button>
+          </details>
+          <div id="counts"></div>
+          <p id="inventoryMessage" role="status"></p>
+          <div class="bar filters">
+            <input
+              type="search"
+              aria-label="Search tables and columns"
+              placeholder="Table, column or reason"
+              id="findTable"
+              maxlength="256"
+            />
+            <select id="bySide" aria-label="Filter side">
+              <option value="">Both sides</option>
+            </select>
+            <select id="byScope" aria-label="Filter scope">
+              <option value="">All scopes</option>
+            </select>
+            <select id="byTreatment" aria-label="Filter treatment">
+              <option value="">All treatments</option>
+            </select>
+            <select id="byState" aria-label="Filter status">
+              <option value="">All statuses</option>
+            </select>
+            <button id="unfilter">Reset</button>
+          </div>
+          <div class="bar tools">
+            <button id="bulk" disabled>Set scope</button><span id="showing" aria-live="polite"></span>
+            <select id="views" aria-label="Saved views"></select
+            ><button id="saveView">Save view</button><button id="deleteView">Delete view</button>
+          </div>
+          <div class="scroll">
+            <table aria-label="Migration inventory">
+              <thead>
+                <tr>
+                  <th>
+                    <input
+                      id="allTables"
+                      type="checkbox"
+                      aria-label="Select all filtered source tables"
+                    />
+                  </th>
+                  <th>Table</th>
+                  <th>Columns</th>
+                  <th>Est. rows</th>
+                  <th>Scope</th>
+                  <th>Treatment</th>
+                  <th>Destination</th>
+                  <th>Session</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="objects"></tbody>
+            </table>
+          </div>
+          <p id="emptyTables"></p>
+          <div class="bar">
+            <button id="backPage">Previous</button><button id="forwardPage">Next</button>
+          </div>
+          <p>
+            Session results cover individual mapped pairs only. Split, consolidation and replacement
+            plans require separate verification. Saving a project omits all data rows and run results.
+          </p>
+        </section>
+      </div>
+      <dialog id="decision" aria-labelledby="decisionTitle">
+        <form id="decisionForm">
+          <h2 id="decisionTitle">Set scope</h2>
+          <div class="grid">
+            <label>Scope<select id="classification"></select></label>
+            <label>Treatment<select id="treatment"></select></label>
+            <label id="targetLabel">Destination table<select id="destinationTable"></select></label>
+            <label>Decision by (optional)<input id="owner" maxlength="160" /></label>
+          </div>
+          <div id="tableSuggestions"></div>
+          <div id="partialRule">
+            <label
+              >Exclude rows where
+              <select id="omitColumn"></select
+            ></label>
+            <label>equals <input id="omitValue" maxlength="2048" /></label>
+          </div>
+          <label>Reason or decision notes<input id="rationale" maxlength="2048" /></label>
+          <p>
+            To map a table, select In scope or Partial, choose Direct or Transformed and assign a
+            destination. Give a reason for exclusions and structural changes. Partial scope excludes an
+            exact source value. Bulk edits keep existing destinations unless you exclude the tables.
+          </p>
+          <p role="alert" id="decisionError"></p>
+          <div class="bar">
+            <button id="applyScope">Apply decision</button
+            ><button type="button" id="closeScope">Cancel</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="metadata" aria-labelledby="metaTitle">
+        <div class="bar">
+          <h2 id="metaTitle"></h2>
+          <button id="closeMeta">Close</button>
+        </div>
+        <p id="warnings"></p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Column</th>
+                <th>Type</th>
+                <th>Key</th>
+                <th>Constraint</th>
+                <th>Reference</th>
+              </tr>
+            </thead>
+            <tbody id="columns"></tbody>
+          </table>
+        </div>
+        <label>Bind CSV export <input id="bind" type="file" accept=".csv" /></label>
+        <p id="binding" role="status"></p>
+        <div class="bar">
+          <button id="unbind">Unbind export</button
+          ><button id="removeTable">Remove mistaken import</button>
+        </div>
+        <h3>Decision history</h3>
+        <ol id="history"></ol>
+      </dialog>
+      <div id="comparison">
+        <p id="projectName">
+          Compare two UTF-8 CSV exports locally. Files and findings stay in this tab until you export
+          them.
+        </p>
+        <div id="linked" hidden>
+          <button id="returnToInventory">Return to inventory</button><span id="pairInfo"></span>
+        </div>
+        <fieldset id="setup">
+          <section>
+            <div class="bar">
+              <h2><b>01</b> Select exports</h2>
+              <button id="ruleDemo">Try rules demo</button
+              ><button id="walkDemo">Try crosswalk demo</button
+              ><button id="demo">Run school demo</button>
+            </div>
+            <div id="samples" hidden>
+              <p>Save the synthetic exports to rerun this project later.</p>
+              <button id="sampleRelated" hidden>Download enrolments.csv</button
+              ><button id="sampleSource">Download students.csv</button>
+              <button id="sampleTarget">Download learners.csv</button>
+            </div>
+            <div class="grid">
+              <label
+                >Source CSV<input id="source" type="file" accept=".csv,text/csv" /><span id="sname"
+                  >Original records</span
+                ></label
+              >
+              <label
+                >Destination CSV<input id="target" type="file" accept=".csv,text/csv" /><span id="tname"
+                  >Migrated records</span
+                ></label
+              >
+            </div>
+            <p>
+              Use comma-separated files with unique, single-line headers. Blank lines are ignored. The
+              Wattle District Schools demo uses 10,000 fictional records per file.
+            </p>
+          </section>
+          <section id="mapping" hidden>
+            <div class="bar">
+              <h2><b>02</b> Map fields</h2>
+              <button id="promote">Copy to inventory</button><span id="coverage"></span>
+            </div>
+            <p>
+              Review exact-name defaults. Choose one or more text keys. Use a crosswalk below for changed
+              identifiers. Row comparisons cover mapped fields. Dates must arrive as YYYY-MM-DD. Empty
+              strings are valid only for optional text fields. Choose “Both are null” for blank optional
+              dates and decimals.
+            </p>
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Source</th>
+                    <th>Destination</th>
+                    <th>Key</th>
+                    <th>Source rule</th>
+                    <th>Allow null / empty text</th>
+                    <th>Rule settings</th>
+                  </tr>
+                </thead>
+                <tbody id="fields"></tbody>
+              </table>
+            </div>
+            <label
+              >Empty fields
+              <select id="empty">
+                <option value="distinct">Unquoted = null, quoted = empty text</option>
+                <option value="null">Both are null</option>
+                <option value="text">Both are empty text</option>
+              </select></label
+            >
+            <p>
+              Required fields cannot be null or empty. Keys also reject whitespace-only values. Decimal
+              values allow 16 whole digits and up to two fractional digits. Trim removes surrounding
+              spaces from source text.
+            </p>
+            <label><input type="checkbox" id="omit" /> Exclude source records by exact raw value</label>
+            <div id="predicate" hidden>
+              <label
+                >Source column
+                <select id="column"></select
+              ></label>
+              <label>Equals <input id="equals" /></label> <label>Reason <input id="reason" /></label>
+            </div>
+            <p id="scope"></p>
+            <div class="bar mapping-actions">
+              <label
+                >Reuse source
+                <select id="reuse"></select
+              ></label>
+              <button id="addField">Add output field</button>
+              <button id="preview">Preview transformations</button>
+            </div>
+            <details id="suggestions">
+              <summary>Mapping suggestions</summary>
+              <p id="basis"></p>
+              <div class="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Source</th>
+                      <th>Candidate</th>
+                      <th>Confidence</th>
+                      <th>Evidence</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="candidates"></tbody>
+                </table>
+              </div>
+            </details>
+            <div class="identity">
+              <label
+                ><input id="translate" type="checkbox" /> Translate keys with an identifier
+                crosswalk</label
+              >
+              <div id="walkSetup" hidden>
+                <p>
+                  Use one CSV row per unique source and destination key pair. Select the corresponding
+                  columns for each key component. Projects retain column choices only.
+                </p>
+                <label>Crosswalk CSV<input id="walkFile" type="file" accept=".csv" /></label>
+                <span id="walkNote" role="status"></span>
+                <button id="sampleWalk" hidden>Download demo crosswalk</button>
+                <div class="scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Source key</th>
+                        <th>From CSV</th>
+                        <th>To CSV</th>
+                        <th>Destination key</th>
+                      </tr>
+                    </thead>
+                    <tbody id="walkKeys"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <div class="quality">
+              <div class="bar">
+                <h2>Advanced profiling</h2>
+                <label
+                  >Profile scope
+                  <select id="profiling">
+                    <option value="">Basic counts only</option>
+                    <option value="mapped">Mapped columns</option>
+                    <option value="all">All columns</option>
+                  </select></label
+                >
+                <button id="profileOnly">Profile now</button>
+              </div>
+              <p>
+                Advanced profiles scan both exports before exclusions. Exact frequencies can take longer
+                on wide tables. Profile now runs without a key or approval.
+              </p>
+            </div>
+            <div class="quality">
+              <div class="bar">
+                <h2>Business rules <span id="ruleCount"></span></h2>
+                <select id="ruleKind" aria-label="Business rule type"></select
+                ><button id="addRule">Add rule</button>
+              </div>
+              <p>
+                Check original values before transformations or key translation. Source checks skip
+                excluded rows except for the cutoff rule. Conditions and related keys use exact text.
+                Save rules with your project and rebind related files each session.
+              </p>
+              <div id="rules"></div>
+            </div>
+            <label
+              ><input id="approve" type="checkbox" /> I approve these business rules, mappings, ignored
+              fields and exclusions for this comparison.</label
+            >
+          </section>
+        </fieldset>
+        <div class="bar actions">
+          <button id="run" disabled>Compare exports</button><button id="cancel" hidden>Cancel</button>
+          <p role="status" id="status">Choose two exports, open a saved project or run the demo.</p>
+        </div>
+        <dialog id="previewDialog" aria-label="Transformation preview">
+          <div class="bar">
+            <h2>Expected destination values</h2>
+            <form method="dialog"><button>Close</button></form>
+          </div>
+          <p>First five source records before key translation. No reconciliation result is recorded.</p>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Record</th>
+                  <th>Source</th>
+                  <th>Input</th>
+                  <th>Destination</th>
+                  <th>Expected</th>
+                  <th>Rule</th>
+                </tr>
+              </thead>
+              <tbody id="previewRows"></tbody>
+            </table>
+          </div>
+        </dialog>
+        <section id="advancedPanel" hidden>
+          <h2>Advanced profile</h2>
+          <p id="profileNote"></p>
+          <p>
+            Findings are clues to investigate. Changes in scope and intentional transformations can also
+            explain differences. Distinct counts omit nulls. Expand a column to see local values, which
+            reports omit.
+          </p>
+          <div class="scroll" tabindex="0" role="region" aria-label="Column profiles">
+            <table>
+              <thead>
+                <tr>
+                  <th>Export · column</th>
+                  <th>Rows</th>
+                  <th>Distinct</th>
+                  <th>Null</th>
+                  <th>Empty</th>
+                  <th>Length</th>
+                  <th>Findings</th>
+                </tr>
+              </thead>
+              <tbody id="advanced"></tbody>
+            </table>
+          </div>
+        </section>
+        <div id="results" hidden>
+          <section id="checkPanel" hidden>
+            <div class="bar">
+              <h2>Business rule results</h2>
+              <button id="ruleCsv">Rule failures CSV</button>
+            </div>
+            <p id="checkSummary"></p>
+            <p>
+              Each count belongs to one rule. A record can fail several rules. Expand a result for up to
+              five examples. The CSV includes all failures and can contain sensitive values.
+            </p>
+            <div class="scroll" tabindex="0" role="region" aria-label="Business rule results">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Rule</th>
+                    <th>Severity</th>
+                    <th>Checked</th>
+                    <th>Failed</th>
+                    <th>Result</th>
+                  </tr>
+                </thead>
+                <tbody id="checks"></tbody>
+              </table>
+            </div>
+          </section>
+          <section id="walkResults" hidden>
+            <div class="bar">
+              <h2>Crosswalk validation</h2>
+              <button id="linkCsv">Crosswalk issues CSV</button>
+            </div>
+            <p id="linkStats"></p>
+            <p>
+              Missing translations appear in the record ledger. Ambiguous links are never used to match
+              records.
+            </p>
+            <div id="badLinks">
+              <div class="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>CSV record</th>
+                      <th>Source key</th>
+                      <th>Destination key</th>
+                      <th>Problem</th>
+                    </tr>
+                  </thead>
+                  <tbody id="linkRows"></tbody>
+                </table>
+              </div>
+              <div class="bar">
+                <button id="prevLink">Previous</button><button id="nextLink">Next</button
+                ><span id="linkPage" role="status"></span>
+              </div>
+            </div>
+          </section>
+          <section>
+            <div class="bar">
+              <h2><b>03</b> Reconciliation</h2>
+              <button id="html">HTML report</button><button id="json">JSON results</button
+              ><button id="csv">Exceptions CSV</button>
+            </div>
+            <p>
+              Reports include project rules and input fingerprints. The CSV contains keys and record
+              values from all exception groups, regardless of filters.
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Disposition</th>
+                  <th>Source</th>
+                  <th>Destination</th>
+                </tr>
+              </thead>
+              <tbody id="ledger"></tbody>
+            </table>
+            <details>
+              <summary>Data profile</summary>
+              <p id="duplicates"></p>
+              <div class="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Side</th>
+                      <th>Mapped column</th>
+                      <th>Nulls</th>
+                      <th>Empty</th>
+                      <th>Invalid</th>
+                    </tr>
+                  </thead>
+                  <tbody id="profiles"></tbody>
+                </table>
+              </div>
+            </details>
+          </section>
+          <section>
+            <div class="bar">
+              <h2><b>04</b> Investigate</h2>
+              <label
+                >Finding
+                <select id="filter">
+                  <option value="">All exceptions</option>
+                </select></label
+              ><label>Key contains <input type="search" id="search" /></label>
+            </div>
+            <p id="caption" aria-live="polite"></p>
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Key</th>
+                    <th>Source</th>
+                    <th>Destination</th>
+                    <th>Finding</th>
+                    <th>Evidence</th>
+                  </tr>
+                </thead>
+                <tbody id="issues"></tbody>
+              </table>
+            </div>
+            <div class="bar"><button id="prev">Previous</button><button id="next">Next</button></div>
+          </section>
+        </div>
+      </div>
+      <dialog id="detail">
+        <div class="bar">
+          <h2>Record evidence</h2>
+          <form method="dialog"><button>Close</button></form>
+        </div>
+        <p id="detailName"></p>
+        <p>
+          Record numbers start at 1 after the header. Values are shown as quoted text or null.
+          Conflicting candidates remain unresolved.
+        </p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Side / record</th>
+                <th>Field</th>
+                <th>Raw value</th>
+                <th>Expected from source</th>
+                <th>Rule</th>
+              </tr>
+            </thead>
+            <tbody id="evidence"></tbody>
+          </table>
+        </div>
+        <button id="more">More records</button>
+      </dialog>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

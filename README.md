@@ -1,0 +1,63 @@
+# Row Muster
+
+**Account for every row.** Compare CSV exports before and after a migration, investigate differences and check whether the migrated data still meets your business rules.
+
+[Open Row Muster](https://ikelaiah.github.io/row-muster/) · [Download v0.4.0](https://github.com/ikelaiah/row-muster/releases/tag/v0.4.0) · [User guide](docs/user-guide.md) · [Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md)
+
+## Two exports. 10,000 rows each. What went wrong?
+
+Open **Quick compare** and select **Run school demo**. Both exports have the same row count, yet 12 students are missing. Twelve extra copies hide the discrepancy. Another 41 birth dates have the day and month reversed.
+
+Choose **Mismatch** under **Investigate**, then **Inspect** student `0000025`. The source value `04/05/2012` means 4 May. The destination says 5 April.
+
+![Reconciliation totals for two 10,000-row exports and the first birth date mismatches](docs/images/reconciliation.png)
+
+## What you can check
+
+| Question | Where to start |
+| --- | --- |
+| Which tables are in scope, and who agreed to exclusions? | **Migration inventory** records decisions, owners, reasons and dependencies. |
+| Did a field get renamed, reformatted or assigned a new ID? | **Map fields** previews transformations and validates identifier crosswalks, including composite keys. |
+| Are zeros disappearing or amounts losing precision? | **Advanced profiling** compares column distributions and highlights risks to investigate. |
+| Does every active student have a valid enrolment? | **Business rules** checks each applicable record against a related export. |
+| Which records explain the difference? | **Investigate** shows source, expected and destination values. Export the exceptions for follow-up. |
+
+**Try rules demo** compares identical student files. The records match, but one student lacks a valid enrolment. The rules panel shows the evidence separately from the row counts.
+
+![Business rule results with a missing enrolment, a balance warning and matching campus totals](docs/images/rules.png)
+
+## Run a local copy
+
+Download the static ZIP from [Releases](https://github.com/ikelaiah/row-muster/releases), extract it and serve the directory containing `index.html`. For example, with Python 3 installed, run the following command from that directory.
+
+```sh
+python -m http.server 8080 --bind 127.0.0.1
+```
+
+Open [localhost:8080](http://localhost:8080/) in a current desktop Chromium browser. Use localhost or HTTPS so workers and file fingerprints work. All application assets, including DuckDB-Wasm, are in the ZIP.
+
+## Data handling and limits
+
+Row Muster runs in your browser. It reads selected files locally and has no application server, account system or analytics. The hosted site downloads application assets from GitHub Pages. For sensitive work, use a reviewed local build in an approved environment.
+
+Save your project before closing the tab. Project files keep definitions and settings. Rebind CSV files when reopening them. Reports can reveal schema names, business rules and fingerprints. Exception CSVs include record values.
+
+Version 0.4.0 compares one source and destination pair at a time. Split and consolidation decisions can be documented in the inventory. Their row lineage still needs separate verification. Large exports must fit in browser memory. A successful comparison covers only the supplied data, configured mappings and checks.
+
+## Build from source
+
+Use Node.js 24 and npm.
+
+```sh
+git clone https://github.com/ikelaiah/row-muster.git
+cd row-muster
+npm ci
+npm run build
+npm run preview
+```
+
+See [Contributing](CONTRIBUTING.md) for browser tests and [Architecture](docs/architecture.md) for the comparison model and deployment process.
+
+## Licence
+
+[MIT](LICENSE) © 2026 Iwan Kelaiah. The static build includes dependency licences in `THIRD-PARTY-NOTICES.txt`.
