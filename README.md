@@ -18,6 +18,7 @@ Choose **Mismatch** under **Investigate**, then **Inspect** student `0000025`. T
 | --- | --- |
 | Can I plan a migration before the exports arrive? | **Import schema** reads Db2 and INFORMATION_SCHEMA catalogues, selected SQL DDL and schema JSON. |
 | Which tables are in scope, and who agreed to exclusions? | **Migration inventory** records decisions, owners, reasons and dependencies. |
+| Can I run several comparisons together? | [Batch reconciliation](docs/user-guide.md#run-a-batch) checks readiness, runs approved pairs in sequence and summarises the results. |
 | Did one invoice become the right tuition and fee entries? | **Record lineage** traces splits and merges, checks relationships and reconciles group totals. |
 | Did a field get renamed, reformatted or assigned a new ID? | **Map fields** previews transformations and validates identifier crosswalks, including composite keys. |
 | Are zeros disappearing or amounts losing precision? | **Advanced profiling** compares column distributions and highlights risks to investigate. |
@@ -29,6 +30,12 @@ Choose **Mismatch** under **Investigate**, then **Inspect** student `0000025`. T
 **Try rules demo** compares identical student files. The records match, but one student lacks a valid enrolment. The rules panel shows the evidence separately from the row counts.
 
 ![Business rule results with a missing enrolment, a balance warning and matching campus totals](docs/images/rules.png)
+
+## Reconcile several tables
+
+In **Migration inventory**, use **Add exports** on each side to match CSV or Parquet files by table name. Set scope, assign a destination and review the mapping for each pair. Open **Batch reconciliation**, check the pairs you approve and choose **Run all approved comparisons**. Each comparison runs locally. If one export is unreadable, the remaining pairs still run.
+
+**Download summary** offers aggregate totals or a report with table names. [Run a batch](docs/user-guide.md#run-a-batch) explains how to fix blocked pairs, retry unfinished work and investigate individual results.
 
 ## Reproduce a result
 

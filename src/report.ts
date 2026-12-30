@@ -1,6 +1,7 @@
 import { version } from './project'
 
 const content = {
+  batch: 'Source and destination table names, pair statuses and counts.',
   pair: 'Project rules, literal settings, schema names and input fingerprints.',
   lineage: 'Table names, lineage checks, scope decisions and input fingerprints.',
   history: 'All findings, keys, evidence, fingerprints and reviewer notes, regardless of filters.',
@@ -42,10 +43,14 @@ export async function reviewExport(
   return summary && dialog.returnValue === 'totals' ? 'totals' : 'cancel'
 }
 
-type TotalsTable = { heading: string; columns: string[]; rows: (string | number)[][] }
+export type ReportTable = { heading: string; columns: string[]; rows: (string | number)[][] }
 
 // The summary accepts only separately selected counts and fixed labels. Never serialise a full report here.
-export function totalsReport(title: string, outcome: string, sections: TotalsTable[]) {
+export function totalsReport(title: string, outcome: string, sections: ReportTable[]) {
+  return tableReport(title, outcome, sections, false)
+}
+
+export function tableReport(title: string, outcome: string, sections: ReportTable[], detailed: boolean) {
   const escape = (x: unknown) =>
     String(x).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   const tables = sections
@@ -74,13 +79,13 @@ export function totalsReport(title: string, outcome: string, sections: TotalsTab
       `<!doctype html><html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-    <title>Row Muster · ${escape(title)} totals</title>
+    <title>Row Muster · ${escape(title)} ${detailed ? 'details' : 'totals'}</title>
     <style>body{font:16px/1.5 system-ui;color:#162f42;margin:3% auto;padding:1rem;max-width:58rem}
     h1,caption{color:#055e55}caption{font-size:1.2rem;font-weight:700;text-align:left;margin:1em 0 .4em}
     table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{padding:.4rem;border:1px solid #acbbc6;overflow-wrap:anywhere;text-align:right}
     th:first-child{text-align:left}tr{break-inside:avoid}caption{break-after:avoid}@media print{body{font-size:10pt;margin:0}}</style></head>
-    <body><main><p>Row Muster v${version} · Totals only</p><h1>${escape(title)}</h1>
-    <p>${escape(outcome)}</p>${tables}<p>Only supplied data and configured checks are covered. Counts can be sensitive. This report omits identifying details and cannot reproduce the run.</p></main></body></html>`
+    <body><main><p>Row Muster v${version} · ${detailed ? 'Includes table names' : 'Totals only'}</p><h1>${escape(title)}</h1>
+    <p>${escape(outcome)}</p>${tables}<p>Only supplied data and configured checks are covered. Counts can be sensitive. ${detailed ? 'Keep table names private.' : 'This report omits identifying details and cannot reproduce the run.'}</p></main></body></html>`
     ],
     { type: 'text/html;charset=utf-8' }
   )

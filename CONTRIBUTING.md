@@ -34,6 +34,8 @@ The suites use local preview servers and fictional data. They cover business che
 
 Run `npm run verify` for the [four-record workflow](docs/user-guide.md#try-four-records). It builds the site, calculates expected counts in integer cents independently of DuckDB, checks the fingerprints and both result digests, then reloads the project and repeats the comparison using rescans. It rejects altered evidence and distinguishes different settings, reordered data and corrected records. The full suite also checks lineage reruns, scope changes and history compatibility.
 
+For changes to batch execution, run `node tests/batch.mjs` after a production build with the browser channel set as above. The suite uses a fictional migration to cover approval, missing inputs, both cancellation modes, error recovery, report privacy, retry and stale result invalidation. Include the broader `npm test` run before submitting changes.
+
 The [file contracts](docs/architecture.md#file-contracts) ship with the application. Development tests use Ajv to validate actual downloads against the [schema](public/row-muster-1.0.0.schema.json). Keep the schema, import checks and browser tests aligned. Retain older test cases and document changes to readers or writers. Avoid copying real evidence into fixtures.
 
 After a production build, run `node tests/accessibility.mjs` for keyboard checks and axe-core scans. The scanner runs only in the test browser. Run `node tests/privacy.mjs` to check download choices, local processing and session clearing. Use fictional markers in any new privacy checks. Confirm both their absence from summaries and their presence in the appropriate detailed export. Check real assistive technology separately before making a conformance claim.

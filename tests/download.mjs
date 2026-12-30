@@ -8,6 +8,7 @@ const reviewed = new Set([
   'ruleCsv',
   'linkCsv',
   'register',
+  'batchReport',
   'lineageHtml',
   'lineageJson',
   'lineageCsv',

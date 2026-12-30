@@ -89,6 +89,22 @@ A blocking failure prevents a clean result. Warnings remain visible separately. 
 3. **Direct** and **Transformed** decisions with a single target support comparison. Use **Map** or **Review**. For **Split** and **Consolidated** decisions use **Lineage**. Returning to the inventory retains valid mapping edits in the session.
 4. **Export register** downloads the table register. **Save project** retains mapping definitions, views and decision history. You can also move a quick comparison into a new inventory with **Copy to inventory**.
 
+### Run a batch
+
+Use **Migration inventory → Batch reconciliation** to check several table pairs without opening each comparison in turn. To try the controls with fictional data, choose **Load school inventory** in an empty project. Its prepared STUDENT → learners pair should produce 65 exception groups across 10,000 rows on each side.
+
+1. Choose **Source**, then **Add exports** and select multiple CSV or Parquet files. Repeat for **Destination**. Row Muster matches the exact filename without the extension to the table name on that side, including any schema prefix. For example, `SCHOOL.PUPIL.csv` matches `SCHOOL.PUPIL`. Use **Details** for a file with a different name. Check the column order before replacing an export.
+2. Set each source to **In scope** or **Partial** with **Direct** or **Transformed** treatment and a single destination. Use **Map** or **Review** to check keys, transformations, ignored fields, exclusions and business rules. Bind any crosswalk or related files there. Return to the inventory to keep the mapping.
+3. Open **Batch reconciliation**. It lists all sources with those scopes and treatments, even if filters hide them in the inventory. The selection for **Set scope** is independent. A **Blocked** row explains which target, mapping, key or file needs attention. Close the dialog to fix it. Use **Record lineage** separately for splits and merges.
+4. Check each pair you approve, or choose **Approve all ready pairs** after reviewing every ready pair. Choose **Run all approved comparisons**. Approval lasts for this attempt only. Pairs run in inventory order with automatic storage and partition settings. The status shows the current pair and processing step.
+5. Choose **Cancel current pair** to continue with the next pair, or **Cancel batch** to stop the queue. A file or engine error also leaves the other pairs free to run. Completed results remain available. A cancelled or errored pair has no totals, and pairs that never started keep their previous state.
+
+**Retry and investigate.** Correct a bad export with **Add exports** or **Details**. Reopen the dialog and check just that pair. **Approve unfinished pairs** replaces the selection with ready pairs that have no current batch result, including new, cancelled and errored pairs. A completed comparison with exceptions, warnings or incomplete validation still has a result. Select it explicitly to run it again. A zero exception-group count alone does not establish a match. Business rules and crosswalk issues also affect status.
+
+**Read the summary.** The dialog shows the latest batch result per pair in this session. A retry replaces the previous result. Row counts include completed pairs only. If two sources use the same destination, its rows count twice. The summary excludes other treatments and cannot establish that an entire migration passed. Rebinding an export, editing the mapping or scope, or starting an individual run clears the affected batch result.
+
+**Download summary** opens the HTML download review. **Download totals** omits names and data values. **Download details** includes table names, statuses and per-pair counts. Keep both files private. For record evidence or reproducible JSON, open **Review** and run the individual comparison. Save the batch summary first. **Save project** omits approvals, files and batch outcomes.
+
 ### Import and share schemas
 
 Choose **Source** or **Destination**. Use **Import schema** for a UTF-8 file up to 32 MiB. Imports add objects to the selected side. A duplicate on that side, invalid metadata or unsupported SQL leaves the inventory unchanged. Importing a schema does not bind data files or run a comparison.

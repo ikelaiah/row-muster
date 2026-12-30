@@ -75,7 +75,7 @@ const inventory = workspace((t, p, pair) => {
     : 'Bind both exports in table Details to compare. You can save the mapping first.'
   render()
   message('idle', 'Review and approve this table pair before comparing.')
-})
+}, (t) => ({ walk: sessionWalks.get(t), related: sessionReferences.get(t) }))
 function screen(show: boolean) {
   planning = show
   get('title').textContent = show

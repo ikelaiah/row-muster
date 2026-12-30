@@ -18,7 +18,7 @@
         <div class="brand">
           <img src="/mark.svg" alt="" width="34" height="34" />
           <strong>Row Muster</strong>
-          <small>v1.1.0</small>
+          <small>v1.2.0</small>
         </div>
         <nav aria-label="Workspace" id="workspace" tabindex="-1">
           <button id="showQuick" aria-pressed="true">
@@ -179,6 +179,7 @@
           <span id="changed"></span>
           <button id="school">Load school inventory</button>
           <button id="lineageDemo">Load lineage demo</button>
+          <button id="openBatch">Batch reconciliation</button>
           <button id="register">Export register</button>
         </div>
         <section class="inventory-panel">
@@ -290,6 +291,40 @@
           </p>
         </section>
       </div>
+      <dialog id="batch" aria-labelledby="batchTitle">
+        <div class="bar">
+          <h2 id="batchTitle">Batch reconciliation</h2>
+          <button id="closeBatch">Close</button>
+        </div>
+        <p>All in-scope and partial Direct or Transformed sources, regardless of inventory filters.
+          Use Record lineage separately for splits and merges.</p>
+        <p id="batchHelp">Check the pairs whose mappings, rules, ignored fields and exclusions you approve.
+          Use Map or Review in the inventory to make changes. Add exports matches files by table name.</p>
+        <div class="bar" id="batchActions">
+          <label><input id="batchAll" type="checkbox" /> Approve all ready pairs</label>
+          <button id="batchRetry">Approve unfinished pairs</button>
+          <button id="batchRun" disabled>Run all approved comparisons</button>
+          <button id="batchSkip" hidden>Cancel current pair</button>
+          <button id="batchCancel" hidden>Cancel batch</button>
+        </div>
+        <p id="batchProgress" role="status" tabindex="-1"></p>
+        <div class="scroll" tabindex="0" role="region" aria-label="Batch comparisons">
+          <table aria-label="Pair readiness and latest batch results">
+            <thead><tr>
+              <th>Approve</th><th>Source → Destination</th><th>Checks</th><th>Status</th>
+              <th>Source rows</th><th>Destination rows</th><th>Exception groups</th>
+            </tr></thead>
+            <tbody id="batchRows"></tbody>
+          </table>
+        </div>
+        <div class="bar">
+          <h3>Latest batch results this session</h3>
+          <button id="batchReport">Download summary</button>
+        </div>
+        <p id="batchSummary"></p>
+        <p>Totals count each completed pair once, including repeated use of a destination.
+          For record evidence, run the pair individually.</p>
+      </dialog>
       <dialog id="lineage" aria-labelledby="lineageTitle">
         <div class="bar">
           <h2 id="lineageTitle">Record lineage</h2>

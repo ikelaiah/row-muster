@@ -210,3 +210,59 @@
     gap: 8px;
   }
 }
+
+#openBatch,
+#batchRun:enabled {
+  color: white;
+  background: var(--green);
+  border-color: var(--green);
+}
+#batch {
+  width: min(1120px, 96vw);
+}
+#batch .bar {
+  justify-content: space-between;
+}
+#batch h3 {
+  margin: 0;
+  font-size: 16px;
+}
+#batch p {
+  margin-top: 8px;
+  font-size: 14px;
+}
+#batchActions {
+  margin: 16px 0 8px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--wash);
+}
+#batchActions label {
+  margin-right: auto;
+}
+#batchProgress,
+#batchSummary {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#batch .scroll {
+  max-height: 40vh;
+}
+#batchRows small {
+  display: block;
+  color: var(--muted);
+}
+#batchRows td:nth-child(2),
+#batchRows td:nth-child(4) {
+  min-width: 145px;
+  font-weight: 600;
+}
+#batchRows td:nth-child(3) {
+  min-width: 130px;
+}
+#batchRows td:nth-child(n+5) {
+  text-align: right;
+}
+#batchRows tr:has(:checked) {
+  background: var(--green-wash);
+}

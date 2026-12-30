@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0](https://github.com/ikelaiah/row-muster/releases/tag/v1.2.0) · Batch reconciliation
+
+- Review ready and blocked Direct and Transformed pairs in **Migration inventory → Batch reconciliation**. Approve individual pairs or all ready pairs and run them sequentially in the browser.
+- Follow per-pair progress, cancel the current comparison or the queue, and retry unfinished work. A failed read leaves later pairs free to run.
+- Download [session summaries](docs/user-guide.md#run-a-batch) with aggregate totals or opt in to named per-pair results. Run a pair individually for record evidence and JSON verification.
+
+Project, schema, history and result formats are unchanged. Reopen projects and bind the exports again. **Check rerun** still requires matching application and engine versions. Use the original release to verify older results or establish a new baseline in 1.2.0.
+
 ## [1.1.0](https://github.com/ikelaiah/row-muster/releases/tag/v1.1.0) · Redesigned workspace and data privacy shield
 
 - Choose or drop the original and migrated files side by side in **Quick compare**. Follow the three steps to select exports, map fields and reconcile records.

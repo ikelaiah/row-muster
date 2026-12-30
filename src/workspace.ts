@@ -1,3 +1,4 @@
+import { batchDialog, pairStatus, type AuxiliaryFiles } from './batch'
 import { lineageEditor, eligible } from './lineage-editor'
 import { lineageDemo } from './lineage-demo'
 import { catalogue, dependencies, exportsByName, school, template } from './catalogue'
@@ -62,7 +63,10 @@ function csvCell(s: string | number | null) {
   return '"' + (/^[\s]*[=+@-]/.test(text) ? "'" : '') + text.replaceAll('"', '""') + '"'
 }
 
-export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | undefined>) => void) {
+export function workspace(
+  edit: (t: Table, p: Project, bindings: Pair<File | undefined>) => void,
+  auxiliary: (t: Table) => AuxiliaryFiles
+) {
   let model = empty()
   let dirty = false
   let page = 0
@@ -70,6 +74,11 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
   let filtered: Table[] = []
   const files = new Map<string, File>()
   const results = new Map<string, string>()
+  const batch = batchDialog(() => model, files, auxiliary, results, refresh)
+  function invalidate(t: Table) {
+    batch.delete(t)
+    results.delete(t.name)
+  }
   const lineage = lineageEditor(() => model, files, results, changed, refresh)
   const controls = {
     search: 'findTable',
@@ -336,7 +345,7 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
     else files.delete(id)
     for (const t of model.tables)
       if (t.side === 'Source' && (ref(t) === id || 'Destination/' + current(t).target === id))
-        results.delete(t.name)
+        invalidate(t)
   }
   function showKeys(t: Table, warnings: string[]) {
     const m = t.metadata
@@ -598,7 +607,7 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
           return
         affected.forEach(lineage.invalidate)
         model = candidate
-        tables.forEach((o) => results.delete(o.name))
+        tables.forEach(invalidate)
         selected = []
         decision.close()
         changed()
@@ -774,25 +783,14 @@ export function workspace(edit: (t: Table, p: Project, bindings: Pair<File | und
           tables: model.tables.map((o) => (o === t ? { ...o, mapping: p } : o))
         })
         t.mapping = structuredClone(p)
-        results.delete(t.name)
+        invalidate(t)
         changed()
       }
     },
     compared(t: Table, state: string) {
-      results.set(
-        t.name,
-        state === 'matched'
-          ? 'Matched'
-          : state === 'warning'
-            ? 'Warnings'
-            : state === 'incomplete'
-              ? 'Incomplete'
-              : 'Exceptions'
-      )
+      results.set(t.name, pairStatus(state))
     },
-    invalidate(t: Table) {
-      results.delete(t.name)
-    },
+    invalidate,
     get name() {
       return model.name
     },

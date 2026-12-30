@@ -24,6 +24,14 @@ flowchart TD
 
 [The workspace](../src/workspace.ts) associates file handles and session results with inventory entries. [The comparison UI](../src/main.ts) invalidates stale results and requires review after configuration changes. Downloaded project files omit file handles, raw records and run results. Reopening requires matching headers and column order.
 
+### Batch execution
+
+[Batch reconciliation](../src/batch.ts) reads the full inventory when the dialog opens. Only source decisions with Direct or Transformed treatment and In scope or Partial scope enter the list. Readiness requires a destination, both exports, a mapping that passes full comparison validation and all configured crosswalk and related rule files. The dialog blocks editing during execution and captures a fresh approval selection for each queue.
+
+Each approved job calls the same `reconcile` function as an individual run with automatic processing options. The pair and batch abort signals both interrupt the job wait and terminate its worker. The queue advances after a pair cancellation or an error and stops on batch cancellation. The batch releases each worker before starting the next job and retains just the status, outcome text and three counts. It does not fetch evidence pages.
+
+A session-only weak map associates these summaries with source table objects. The workspace invalidates them alongside single-pair results when a dependency changes. Only completed comparisons update inventory coverage. Aggregation sums the latest completed pair counts, including each use of shared destinations. Reports pass through the HTML download review. Only the detailed path supplies table names to the HTML renderer. Batch summaries cannot be imported for rerun verification.
+
 ## File contracts
 
 The [Row Muster 1.0.0 JSON Schema](../public/row-muster-1.0.0.schema.json) uses draft-07 and only local references. The same file ships at the root of the static site. Its `oneOf` branches describe complete JSON documents. Use the top-level `format` discriminator before interpreting fields. The application also checks semantics such as field indexes, legal operation settings, exact key references and evidence integrity. Passing structural validation alone cannot authorise a comparison.
