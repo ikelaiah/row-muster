@@ -100,12 +100,12 @@ try {
     assert.equal(doc.format, 'row-muster/result/1')
     assert.equal(doc.formatVersion, '1.0.0')
     assert.equal(doc.kind, 'pair')
-    assert.equal(doc.version, '1.2.0')
+    assert.equal(doc.version, '1.3.0')
     assert.equal(doc.inputs[1].sha256Of4MiBBlockDigests, hash(hash(csv(rows))).toString('hex'))
     return doc
   }
   await p.goto(origin)
-  assert.equal(await p.locator('header small').innerText(), 'v1.2.0')
+  assert.equal(await p.locator('header small').innerText(), 'v1.3.0')
   const schema = 'row-muster-1.0.0.schema.json'
   const served = await p.request.get(origin + schema)
   assert.equal(served.status(), 200)

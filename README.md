@@ -69,6 +69,8 @@ Choose **Run history → Try four rehearsals**. The first two runs each have fou
 
 Choose CSV, flat Parquet or one of each. Expand **Processing options** to see the input size and working storage. Keep projected rows in memory for repeated checks or rescan the selected files to reduce staging memory. Each partition keeps all copies of a business key together. The detailed report shows the largest key group and the largest partition so you can see when repeated keys affected the workload.
 
+Version 1.3.0 stores repeated mapped values once and loads record details when you choose **Inspect**. In a Linux benchmark with 100,000 Parquet rows per side, median comparison time fell from 11.78 to 5.52 seconds and the highest sampled DuckDB allocation fell from 87.0 to 60.5 MiB. Browser memory and timings vary with the files and machine.
+
 [Supported types and processing controls](docs/user-guide.md#work-with-parquet-and-larger-exports) · [Measured performance](docs/architecture.md#release-benchmarks) · [Storage trade-offs](docs/architecture.md#storage-benchmark)
 
 ## Run a local copy

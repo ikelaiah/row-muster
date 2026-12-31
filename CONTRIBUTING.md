@@ -34,6 +34,8 @@ The suites use local preview servers and fictional data. They cover business che
 
 Run `npm run verify` for the [four-record workflow](docs/user-guide.md#try-four-records). It builds the site, calculates expected counts in integer cents independently of DuckDB, checks the fingerprints and both result digests, then reloads the project and repeats the comparison using rescans. It rejects altered evidence and distinguishes different settings, reordered data and corrected records. The full suite also checks lineage reruns, scope changes and history compatibility.
 
+Run `node tests/performance.mjs` to check worker isolation, cancellation during reuse, shared staged columns and on-demand evidence. This test is part of `npm test`. It checks the data returned by the engine without imposing machine-specific timing thresholds.
+
 For changes to batch execution, run `node tests/batch.mjs` after a production build with the browser channel set as above. The suite uses a fictional migration to cover approval, missing inputs, both cancellation modes, error recovery, report privacy, retry and stale result invalidation. Include the broader `npm test` run before submitting changes.
 
 The [file contracts](docs/architecture.md#file-contracts) ship with the application. Development tests use Ajv to validate actual downloads against the [schema](public/row-muster-1.0.0.schema.json). Keep the schema, import checks and browser tests aligned. Retain older test cases and document changes to readers or writers. Avoid copying real evidence into fixtures.
@@ -42,16 +44,18 @@ After a production build, run `node tests/accessibility.mjs` for keyboard checks
 
 `npm run benchmark` runs synthetic CSV comparisons with 100,000 and 1,000,000 records per side. The storage benchmark arguments are rows per side (1,000–1,000,000), repetitions (1–10), format (`csv` or `parquet`), storage (`both`, `staged` or `rescan`), partition target (`0` for automatic, `25000`, `125000` or `250000`), width (`10` or `12`) and checks (`pair` or `grouped`). Run on an idle machine with room for temporary files. The fixture generator uses the bundled engine and removes the files on exit.
 
-To repeat the [release benchmarks](docs/architecture.md#release-benchmarks), build once, then run these commands separately.
+Run `npm run benchmark:storage -- 100000 2 parquet both` to compare staged and rescan storage. To repeat the [v1.3.0 release benchmarks](docs/architecture.md#release-benchmarks), build once, then run these commands separately. For a baseline, run the same pair cases from v1.2.0 on the same machine and browser.
 
 ```sh
 npm run build
 node tests/inventory.mjs
-node tests/storage-benchmark.mjs 10000 2 parquet staged 0 10
+node tests/storage-benchmark.mjs 10000 3 parquet staged 0 10
 node tests/storage-benchmark.mjs 100000 2 parquet staged
 node tests/storage-benchmark.mjs 1000000 1 parquet rescan
 node tests/storage-benchmark.mjs 1000000 1 parquet rescan 0 12 grouped
 ```
+
+Each storage mode opens a fresh browser. Timing starts at **Compare exports**, after input selection and schema discovery. The first Parquet comparison can reuse the worker from schema discovery. Repeats in the same tab can reuse a reset worker after small comparisons. Keep the first and repeat timings when comparing builds.
 
 The benchmark checks the accounting before reporting timing. It records file sizes, platform, browser, DuckDB version, input shape, first and repeat runs, median and worst duration, sampled DuckDB bytes and expected and observed findings. On Windows it also samples the summed working sets of the isolated browser processes identified before each run. Shared pages can count more than once and processes started later can be missed. Keep these observations separate from DuckDB allocation samples and from any claim about hard memory limits.
 

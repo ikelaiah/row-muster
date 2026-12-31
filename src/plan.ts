@@ -29,7 +29,19 @@ function rawColumns(p: Project, src: boolean) {
 export function stage(p: Project, side: Side, input: string, preview = false, rescan = false) {
   const src = side === 'src'
   const selects = ['ordinal']
-  if (!preview) selects.push(...rawColumns(p, src))
+  // Give each raw column one physical slot. A view restores the logical names
+  // used by rules, evidence, repeated mappings and identity transformations.
+  const physical = new Map<string, string>()
+  const aliases: string[] = []
+  function project(expression: string, name: string) {
+    const existing = physical.get(expression)
+    if (existing && !rescan) aliases.push(existing + ' as ' + name)
+    else {
+      physical.set(expression, name)
+      selects.push(expression + ' as ' + name)
+    }
+  }
+  if (!preview) for (const column of rawColumns(p, src)) project(column, column)
   const joins: string[] = []
   if (src && p.exclude)
     selects.push(`coalesce(c${p.exclude.column}=(select val from omission),false) as omitted`)
@@ -37,7 +49,7 @@ export function stage(p: Project, side: Side, input: string, preview = false, re
   for (const i of mapped(p)) {
     const f = p.fields[i]
     const x = 'c' + (src ? sourceIndex(p, i) : f.target)
-    selects.push(x + ' as r' + i)
+    project(x, 'r' + i)
     let expr = x
     if (f.op === 'Trim' && src) expr = 'trim(' + x + ')'
     if (src) {
@@ -50,7 +62,7 @@ export function stage(p: Project, side: Side, input: string, preview = false, re
       if (f.op === 'Constant') expr = param + '.value1'
       if (f.op === 'Join fields' || f.op === 'If equal') {
         const other = 'c' + Number(args(p, f)[0])
-        selects.push(other + ' as other' + i)
+        project(other, 'other' + i)
         expr =
           f.op === 'Join fields'
             ? x + ' || ' + param + '.value1 || ' + other
@@ -75,10 +87,15 @@ export function stage(p: Project, side: Side, input: string, preview = false, re
       joins.push(`left join codes${i} lookup${i} on lookup${i}.code=${x}`)
       expr = 'lookup' + i + '.translated'
     }
-    selects.push(expr + ' as v' + i)
+    project(expr, 'v' + i)
   }
-  return `create temp ${rescan ? 'view' : 'table'} ${side}${p.crosswalk ? '_base' : ''} as select ${selects.join(',')} from
+  const name = side + (p.crosswalk ? '_base' : '')
+  const storage = aliases.length ? name + '_data' : name
+  const sql = `create temp ${rescan ? 'view' : 'table'} ${storage} as select ${selects.join(',')} from
     (select row_number() over () as ordinal,* from ${input} ${preview ? 'limit 5' : ''}) raw ${joins.join(' ')}`
+  return aliases.length
+    ? sql + `; create temp view ${name} as select *,${aliases.join(',')} from ${storage}`
+    : sql
 }
 
 export function invalid(p: Project, i: number) {
@@ -113,7 +130,8 @@ function groups(p: Project, side: Side, batch: number, batches: number) {
     if (side === 'src') for (const i of keys(p)) cols.push('min(original' + i + ') as original' + i)
   }
   for (const i of values(p)) {
-    cols.push(`min(r${i}) as r${i},min(v${i}) as v${i}`)
+    cols.push(`min(r${i}) as r${i}`)
+    if (p.fields[i].op !== 'Text') cols.push(`min(v${i}) as v${i}`)
     if (side === 'dst')
       cols.push(`(min(r${i}) is distinct from max(r${i}) or
       count(r${i}) between 1 and count(*)-1) as conflict${i}`)
@@ -124,8 +142,9 @@ function groups(p: Project, side: Side, batch: number, batches: number) {
 }
 
 function differs(p: Project, i: number) {
-  const a = 's.v' + i,
-    b = 't.v' + i
+  const value = (p.fields[i].op === 'Text' ? 'r' : 'v') + i
+  const a = 's.' + value
+  const b = 't.' + value
   const distinct = `(${a} is distinct from ${b})`
   if (p.fields[i].op !== 'Decimal') return distinct
   return `(${distinct} and coalesce(abs(${a}::decimal(20,2)-${b}::decimal(20,2)) >
@@ -135,10 +154,12 @@ function differs(p: Project, i: number) {
 export function ledger(p: Project, batch: number, batches: number) {
   const ids = keys(p).map((i) => 'r' + i)
   const fields = values(p)
-  const projections = fields.map(
-    (i) => `s.r${i} as a${i},s.v${i} as e${i},t.r${i} as b${i},
-    ${differs(p, i)} as diff${i}`
-  )
+  const projections = fields.flatMap((i) => [
+    `s.r${i} as a${i}`,
+    ...(p.fields[i].op === 'Text' ? [] : [`s.v${i} as e${i}`]),
+    `t.r${i} as b${i}`,
+    `${differs(p, i)} as diff${i}`
+  ])
   if (p.crosswalk) {
     ids.push('lane')
     for (const i of keys(p)) projections.push('s.original' + i + ' as original' + i)

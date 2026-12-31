@@ -3,7 +3,7 @@ import { analyse } from './profiling'
 import { needsFile } from './project'
 import type { Decision } from './inventory'
 import type * as duckdb from '@duckdb/duckdb-wasm'
-import { bindExport, database, openDatabase, format, parquetRows } from './data'
+import { acquireDatabase, bindExport, openDatabase, releaseDatabase, format, parquetRows } from './data'
 import { storagePlan, partitionPlan, type ProcessingOptions } from './processing'
 import {
   args,
@@ -216,20 +216,49 @@ export function finding(p: Project, r: Row) {
   return parts.join(' · ')
 }
 
-function investigator(con: Connection, p: Project) {
+function investigator(con: Connection, p: Project, state: { closed: boolean; readers: number }) {
+  // A pending page or export still owns the connection. Never hand that worker
+  // to another comparison, or let a stale result start a new read after close.
+  function beginRead() {
+    if (state.closed) throw new InputError('This comparison has closed.')
+    state.readers++
+  }
+  async function read(sql: string, args: (string | null)[] = []) {
+    beginRead()
+    try {
+      return await query(con, sql, args)
+    } finally {
+      state.readers--
+    }
+  }
+  async function* stream(source: string | AsyncIterable<Row>) {
+    beginRead()
+    try {
+      if (typeof source === 'string') {
+        const reader = await con.send(source)
+        for await (const batch of reader) for (const row of batch) yield row.toJSON() as Row
+      } else yield* source
+    } finally {
+      state.readers--
+    }
+  }
+
   const ids = keys(p).map((i) => 'r' + i)
   const searchable = p.crosswalk ? [...ids, ...keys(p).map((i) => 'original' + i)] : ids
   const order = ' order by ' + [...searchable, 'status', 'sc', 'tc'].join(',')
+  // The first page needs only identities, counts and mismatch flags. Fetch
+  // values on inspection, or restore the expected text aliases for export.
+  const columns = [...searchable, 'status', 'sc', 'tc', 'ec', ...values(p).map((i) => 'diff' + i)]
+  if (p.crosswalk) columns.push('lane')
+  const evidence = [
+    '*',
+    ...values(p).flatMap((i) => (p.fields[i].op === 'Text' ? [`a${i} as e${i}`] : []))
+  ]
   return {
-    async *coverage(side: 0 | 1) {
-      const reader = await con.send(`select ${ids.join(',')},omitted from ${rawTable(p, side)}`)
-      for await (const batch of reader) for (const row of batch) yield row.toJSON() as Row
-    },
-    ruleEvidence: (index: number) => ruleEvidence(con, p, index),
-    async *validLinks() {
-      const reader = await con.send("select * from links where issue=''")
-      for await (const batch of reader) for (const row of batch) yield row.toJSON() as Row
-    },
+    coverage: (side: 0 | 1) => stream(`select ${ids.join(',')},omitted from ${rawTable(p, side)}`),
+    ruleEvidence: (index: number) => stream(ruleEvidence(con, p, index)),
+    failures: () => stream(failures(con)),
+    validLinks: () => stream("select * from links where issue=''"),
     async page(category: string, search: string, offset: number) {
       if (!categories.includes(category)) category = ''
       const condition =
@@ -243,9 +272,8 @@ function investigator(con: Connection, p: Project) {
       const args = category && condition === 'status=?' ? [category] : []
       const filter = searchable.map((id) => 'contains(lower(' + id + '),lower(?))').join(' or ')
       if (search) args.push(...searchable.map(() => search))
-      return query(
-        con,
-        `select * from ledger where ${condition}${search ? ' and (' + filter + ')' : ''}
+      return read(
+        `select ${columns.join(',')} from ledger where ${condition}${search ? ' and (' + filter + ')' : ''}
         ${order} limit ${limit + 1} offset ${offset}`,
         args
       )
@@ -253,8 +281,7 @@ function investigator(con: Connection, p: Project) {
     async evidence(side: Side, r: Row, offset: number) {
       if (side === 'src' ? Number(r.sc) + Number(r.ec) === 0 : r.tc === 0) return []
       const fields = mapped(p).map((i) => invalid(p, i) + ' as invalid' + i)
-      return query(
-        con,
+      return read(
         `select *,${fields.join(',')} from ${side}
         where ${ids.map((id) => id + ' is not distinct from ?').join(' and ')}
         ${p.crosswalk ? ' and lane=' + Number(r.lane) : ''} order by ordinal limit ${limit + 1} offset ${offset}`,
@@ -263,18 +290,22 @@ function investigator(con: Connection, p: Project) {
     },
     async links(offset: number) {
       if (!p.crosswalk) return []
-      return query(con, linkRows(p) + ' limit ' + (limit + 1) + ' offset ' + offset)
+      return read(linkRows(p) + ' limit ' + (limit + 1) + ' offset ' + offset)
     },
     async *badLinks() {
-      if (!p.crosswalk) return
-      const reader = await con.send(linkRows(p))
-      for await (const batch of reader) for (const row of batch) yield row.toJSON() as Row
+      if (p.crosswalk) yield* stream(linkRows(p))
     },
-    async *exceptions() {
-      const reader = await con.send('select * from ledger where ' + exceptional + order)
-      for await (const batch of reader) for (const row of batch) yield row.toJSON() as Row
-    }
+    exceptions: () => stream('select ' + evidence.join(',') + ' from ledger where ' + exceptional + order)
   }
+}
+
+// Cancellation can happen between acquiring a worker and registering its listener.
+function onAbort(signal: AbortSignal, stop: () => void) {
+  if (signal.aborted) {
+    stop()
+    signal.throwIfAborted()
+  }
+  signal.addEventListener('abort', stop, { once: true })
 }
 
 async function connect(db: duckdb.AsyncDuckDB, p: Project) {
@@ -288,11 +319,11 @@ export async function preview(file: File, project: Project, signal: AbortSignal)
   validate(p, true)
   if (!mapped(p).length) throw new InputError('Map at least one field first.')
   signal.throwIfAborted()
-  const db = database()
+  const db = await acquireDatabase(signal)
   const stop = () => {
     void db.terminate()
   }
-  signal.addEventListener('abort', stop, { once: true })
+  onAbort(signal, stop)
   try {
     const con = await connect(db, p)
     await stageExport(db, con, p, file, 'src', true)
@@ -334,11 +365,11 @@ export async function profileOnly(
   p.exclude = null
   validate(p, true)
   signal.throwIfAborted()
-  const db = database()
+  const db = await acquireDatabase(signal)
   const stop = () => {
     void db.terminate()
   }
-  signal.addEventListener('abort', stop, { once: true })
+  onAbort(signal, stop)
   try {
     const con = await connect(db, p)
     const rescan = processingPlan(files, p, mode).storage === 'rescan'
@@ -387,15 +418,17 @@ export async function reconcile(
     )
   signal.throwIfAborted()
   if (!crypto.subtle) throw new InputError('Use localhost or HTTPS for file fingerprinting.')
-  const db = database()
-  let closed = false
+  const db = await acquireDatabase(signal)
+  let reusable: Connection | undefined
+  const state = { closed: false, readers: 0 }
   function close() {
-    if (closed) return
-    closed = true
+    if (state.closed) return
+    state.closed = true
     signal.removeEventListener('abort', close)
-    void db.terminate()
+    if (reusable && !state.readers && !signal.aborted) releaseDatabase(reusable)
+    else void db.terminate()
   }
-  signal.addEventListener('abort', close, { once: true })
+  onAbort(signal, close)
   try {
     const con = await connect(db, p)
     const profiles: Row[] = []
@@ -490,13 +523,19 @@ export async function reconcile(
       checks,
       outcome
     }
+    // WebAssembly memory cannot shrink. Retire workers after larger jobs.
+    if (
+      Math.max(s, t) <= 100_000 &&
+      metrics.sampledBytes <= 64 * 1024 * 1024 &&
+      plan.bytes <= 8 * 1024 * 1024 &&
+      !p.rules?.length && !p.crosswalk && !p.profiling
+    ) reusable = con
     return {
       report,
       distributions,
       samples,
-      failures: () => failures(con),
       state: failed ? 'failed' : incomplete ? 'incomplete' : warning ? 'warning' : 'matched',
-      ...investigator(con, p),
+      ...investigator(con, p, state),
       close
     }
   } catch (error) {
