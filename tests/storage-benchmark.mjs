@@ -1,3 +1,4 @@
+import { timing } from './timing.mjs'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { downloadText } from './download.mjs'
@@ -243,9 +244,16 @@ async function measure(mode) {
     console.log('Cancellation ms', await cancellation(p))
     assert.deepEqual(unexpected, [])
     times.sort((a, b) => a - b)
+    const median = (times[Math.floor((rounds - 1) / 2)] + times[Math.floor(rounds / 2)]) / 2
+    if (format === 'parquet' && target === '0') {
+      const budget = checks === 'grouped' ? 180000 : 120000
+      if (count === 1000000 && mode === 'rescan') timing('Million-row ' + checks, median, budget)
+      if (count === 10000 && width === 10 && mode === 'staged') timing('10k staged', median, 3000)
+      if (count === 100000 && mode === 'staged') timing('100k staged', median, 15000)
+    }
     console.log(
       'Median ms',
-      (times[Math.floor((rounds - 1) / 2)] + times[Math.floor(rounds / 2)]) / 2,
+      median,
       'worst ms',
       times.at(-1)
     )

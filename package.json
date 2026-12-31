@@ -6,9 +6,10 @@
     "preview": "vite preview --host 127.0.0.1",
     "dev": "node scripts/parquet.mjs && vite --host 127.0.0.1",
     "build": "tsc --noEmit && node scripts/parquet.mjs && vite build --base=./ && node scripts/notices.mjs",
-    "test": "npm run verify && node tests/accessibility.mjs && node tests/privacy.mjs && node tests/schema-unit.mjs && node tests/schema.mjs && node tests/processing.mjs && node tests/performance.mjs && node tests/large.mjs && node tests/history-unit.mjs && node tests/history.mjs && node tests/lineage.mjs && node tests/validation.mjs && node tests/mapping.mjs && node tests/inventory.mjs && node tests/batch.mjs && node tests/browser.mjs",
+    "test": "npm run verify && node tests/accessibility.mjs && node tests/privacy.mjs && node tests/schema-unit.mjs && node tests/schema.mjs && node tests/processing.mjs && node tests/performance.mjs && node tests/large.mjs && node tests/history-unit.mjs && node tests/history.mjs && node tests/lineage.mjs && node tests/validation.mjs && node tests/mapping.mjs && node tests/inventory.mjs && node tests/batch.mjs && node tests/batch-evidence.mjs && node tests/readiness.mjs && node tests/browser.mjs",
     "verify": "npm run build && node tests/assurance.mjs",
     "benchmark:storage": "npm run build && node tests/storage-benchmark.mjs",
+    "benchmark:batch": "npm run build && node tests/readiness.mjs --stress",
     "benchmark": "npm run build && node tests/browser.mjs --benchmark"
   },
   "dependencies": {
@@ -22,7 +23,7 @@
     "typescript": "5.9.3",
     "vite": "8.4.5"
   },
-  "version": "1.3.0",
+  "version": "1.4.0",
   "license": "MIT",
   "repository": {
     "type": "git",

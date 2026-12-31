@@ -39,7 +39,7 @@ Select a flat, unencrypted `.parquet` or `.pq` file. Row Muster reads its schema
 - **Target rows per partition** controls how many keys are processed together. Automatic mode reduces the target for wide mappings. Choose fewer rows if a join runs out of memory. All copies of a key stay together, so a heavily repeated key can exceed the target. Inspect duplicate identifiers when the results flag skew.
 - The reconciliation summary shows the largest partition and key group on either side. DuckDB memory samples exclude browser overhead and can miss short peaks. JSON results and the detailed HTML report include processing details. Settings apply to the session and reset on reload.
 
-You can use the same mappings and saved projects in 1.3.0. With staged storage, fields that share a source column and transformation can share one stored value. Choose **Inspect** for the original and expected values. Exception downloads and history still include the detailed evidence.
+With staged storage, fields that share a source column and transformation can share one stored value. Choose **Inspect** for the original and expected values. Exception downloads and history still include the detailed evidence.
 
 After reading Parquet headings or finishing a small comparison, Row Muster can keep one reset worker ready for up to 30 seconds. Each comparison reads and fingerprints the selected files again. **Clear session** reloads the app and discards the worker.
 
@@ -107,7 +107,63 @@ Use **Migration inventory → Batch reconciliation** to check several table pair
 
 **Read the summary.** The dialog shows the latest batch result per pair in this session. A retry replaces the previous result. Row counts include completed pairs only. If two sources use the same destination, its rows count twice. The summary excludes other treatments and cannot establish that an entire migration passed. Rebinding an export, editing the mapping or scope, or starting an individual run clears the affected batch result.
 
-**Download summary** opens the HTML download review. **Download totals** omits names and data values. **Download details** includes table names, statuses and per-pair counts. Keep both files private. For record evidence or reproducible JSON, open **Review** and run the individual comparison. Save the batch summary first. **Save project** omits approvals, files and batch outcomes.
+**Download summary** opens the HTML download review. **Download totals** omits names and data values. **Download details** includes table names, statuses and per-pair counts. Keep both files private. For individual record evidence or pair JSON, open **Review** and run the individual comparison. For evidence across tables, choose **Review readiness**. Save the batch summary first. **Save project** omits approvals, files and batch outcomes.
+
+### Review migration readiness
+
+Open **Migration inventory → Migration readiness** or choose **Review readiness** after a batch. The live view uses the latest batch result for each source in this project, regardless of the inventory filters. It includes tables outside the batch queue. An individual comparison does not count as a completed batch pair.
+
+| State | What to check next |
+| --- | --- |
+| Incomplete | Decide pending scope. Bind missing inputs, run unfinished pairs and review any checks that could not be evaluated. A project with no required sources is incomplete. Split, consolidated and planning-only sources need separate review and prevent an overall ready state. |
+| Exceptions | Investigate row discrepancies, crosswalk issues and failed blocking rules. A failed business rule can coexist with zero row exceptions. |
+| Needs review | Review rule warnings. |
+| Ready for review | Every required source has a completed, matching batch result, and no pending scope or outstanding checks remain. Independently confirm the extracts, business processes and approvals. |
+
+The first applicable state wins. Counts for the other problems stay visible. The coverage denominator includes all **In scope** and **Partial** sources. Out-of-scope and pending decisions appear separately. A completed pair with errors in its data counts towards coverage. A failed read or cancellation does not. Shared destinations can contribute rows more than once. A source excluded in full contributes no record totals.
+
+Filter by status or change, search for a source or destination, and use **Previous** and **Next** for groups of 50. **Investigate** opens the current mapping, scope or lineage editor. Use table **Details** to bind a missing export. Save the batch before running an individual comparison, which clears that pair’s batch outcome. Changes to inputs, rules, mappings and scope also invalidate affected results.
+
+#### Save and verify a batch
+
+1. Give the migration project a distinct name. Save the project, original exports, crosswalks and related files separately.
+2. In the current readiness view enter a rehearsal name and choose **Save batch results**. Review the download. Keep the `.rowmuster-batch.json` file private. It includes project, rehearsal and table names, counts, rule outcomes and fingerprints. It omits record values, literal rule settings, filenames and approval selections. Avoid personal details in names.
+3. To repeat the comparison, reopen the same project in the same Row Muster release, bind the original files and run all required pairs again. In **Migration readiness**, choose **Open batch results** to select the earlier baseline. It opens read-only. **Verify batch rerun** compares it with the current session and never starts or approves work.
+4. **Batch reproduced** means every required pair has matching evidence from a distinct execution and the scope agrees. An exception that reproduces still needs investigation. **Same run** means the completion timestamp and evidence are identical. Run the pair again. Check project and version mismatches, changed scope, mappings, rules, input bytes, outcomes and lost coverage in the table.
+
+A saved file cannot restore working results. Invalid files leave the current view and previous baseline intact. **Clear saved views** forgets both comparison files. Replacing the project or reloading the page also clears them. Checksums detect accidental modification. They cannot authenticate a reviewer or prove that supplied files are complete.
+
+#### Compare rehearsals across tables
+
+Open an earlier file with **Open batch results**. Choose **Compare another file** for a second saved batch, or select **Current session** under **View** to compare with live outcomes. Use the same project name, source names, scope decisions and settings for comparable checks. Rehearsals can use changed exports. Changed inputs prevent exact reproduction.
+
+- **Regression** means at least one count increased across exception groups, crosswalk issues, failed rules, warnings or failures within a rule. Increases take priority over improvements elsewhere in the same pair.
+- **Resolved** means earlier discrepancies fell away and the pair now matches. **Improved** means a count fell with no increase, and some issues remain.
+- **Same counts** does not establish that the same records failed. Use [Run history](#compare-rehearsals) for individual findings.
+- **Newly covered**, **Lost coverage**, **Unassessed** and changed settings signal differences in what could be compared. Missing work cannot resolve an issue. Saved files alone cannot verify a local rerun.
+
+**Printable report** defaults to totals without names or fingerprints. Detailed HTML and **Download CSV** include table names, coverage, checks and comparison details. Filters never restrict downloads. Printable reports and CSV files cannot be loaded as evidence.
+
+### Try an Edumate to Veracross migration
+
+This example uses invented columns and synthetic CSVs. It has no vendor connection. Confirm the actual export contracts, approved scope and data handling requirements with the school and migration team.
+
+1. Save existing work. In **Migration inventory**, expand **Try an Edumate → Veracross rehearsal**. Select **1 · First import** and choose **Load fictional migration**.
+2. In **Batch reconciliation**, inspect the five mappings and approve all five pairs. Run the batch. Choose **Review readiness**. Expect 10 rows per side, three exception groups and two failed blocking rules. Save batch results as Rehearsal 1.
+3. Close the view and load **2 · Corrections and a regression**. Approve and run the five pairs. Save Rehearsal 2. Open the first file as the baseline and select **Current session**. Filter to **Regression**. One enrolment is missing even though the overall exception count fell from three to one.
+4. Load and run **3 · Clean import**. All five pairs should match. Save the batch, rerun the five pairs and verify against the saved file.
+
+![The second fictional rehearsal has three resolved pairs but flags a missing enrolment as a regression](images/readiness.png)
+
+| Export pair | Example contract | First import |
+| --- | --- | --- |
+| STUDENT → learners | Translate student IDs with a crosswalk and convert day-first dates to ISO | A birth date has its day and month reversed |
+| GUARDIAN → contacts | Compare the exported legacy guardian ID and surname | Matches |
+| STUDENT_GUARDIAN → relationships | Match link IDs and check the multiplicity of student and guardian pairs | A student is linked to the wrong guardian |
+| ENROLMENT → registrations | Match by student and school year | Matches initially, then loses a record in rehearsal 2 |
+| BALANCE → accounts | Compare fixed-point invoice balances and totals by household with zero tolerance | A balance is one cent short |
+
+The relationship and enrolment extracts already contain shared legacy identifiers. For real exports, prepare comparable keys on both sides and review unmatched or ambiguous translations independently. This exercise does not verify custody, pickup or communication permissions, attachments, accounting controls or SIS workflows. Test those separately with the responsible staff before cutover.
 
 ### Import and share schemas
 
@@ -276,7 +332,7 @@ The check leaves the current result and inventory status unchanged. It compares 
 | Environment | Desktop Chromium with WebAssembly and workers, served on localhost or HTTPS. Keep all static files together. |
 | Table exports | 1–256 columns per table. CSV requires a single UTF-8 header line of at most 64 KiB. A pair needs data on both sides. |
 | Parquet | Flat, supported scalar columns and at most 32 MiB of footer metadata. See [Parquet restrictions](#work-with-parquet-and-larger-exports). |
-| Projects and evidence | Quick project up to 1 MiB. Migration project, catalogue, portable schema, rehearsal history and JSON results up to 32 MiB each. Smaller files can still exhaust browser memory. |
+| Projects and evidence | Quick project up to 1 MiB. Migration project, catalogue, portable schema, rehearsal history, batch evidence and JSON results up to 32 MiB each. Smaller files can still exhaust browser memory. |
 | Rules | Up to 50 per pair, up to 500 codes per code map. Decimal comparisons use up to 16 whole digits and two decimal places. |
 | Lineage | One anchor with one or more member tables for a split or merge. Review many-to-many or chained migrations separately. |
 | Processing | DuckDB has a 1,200 MB memory limit. The browser, worker and downloads need additional memory. Partitioning cannot split a single key group. |

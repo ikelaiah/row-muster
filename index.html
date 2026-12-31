@@ -18,7 +18,7 @@
         <div class="brand">
           <img src="/mark.svg" alt="" width="34" height="34" />
           <strong>Row Muster</strong>
-          <small>v1.3.0</small>
+          <small>v1.4.0</small>
         </div>
         <nav aria-label="Workspace" id="workspace" tabindex="-1">
           <button id="showQuick" aria-pressed="true">
@@ -179,9 +179,23 @@
           <span id="changed"></span>
           <button id="school">Load school inventory</button>
           <button id="lineageDemo">Load lineage demo</button>
+          <button id="openReadiness">Migration readiness</button>
           <button id="openBatch">Batch reconciliation</button>
           <button id="register">Export register</button>
         </div>
+        <details id="sisExamples">
+          <summary>Try an Edumate → Veracross rehearsal</summary>
+          <p>Five fictional export pairs with invented columns. No vendor connection or real student records.
+            Loading a rehearsal replaces the inventory. Save your project and batch evidence first.</p>
+          <div class="bar">
+            <label>Sample extracts <select id="sisRound">
+              <option value="1">1 · First import</option>
+              <option value="2">2 · Corrections and a regression</option>
+              <option value="3">3 · Clean import</option>
+            </select></label>
+            <button id="sisDemo">Load fictional migration</button>
+          </div>
+        </details>
         <section class="inventory-panel">
           <div class="bar">
             <h2>Tables and scope</h2>
@@ -291,6 +305,63 @@
           </p>
         </section>
       </div>
+      <dialog id="readiness" aria-labelledby="readinessTitle">
+        <div class="bar">
+          <h2 id="readinessTitle">Migration readiness</h2>
+          <button id="closeReadiness">Close</button>
+        </div>
+        <p id="readinessProject"></p>
+        <div class="bar readiness-tools">
+          <label>View <select id="batchView">
+            <option value="live">Current session</option>
+            <option value="baseline" disabled>Saved baseline</option>
+            <option value="other" disabled>Second saved batch</option>
+          </select></label>
+          <button id="openEvidence">Open batch results</button>
+          <input id="baselineFile" type="file" accept=".json" hidden />
+          <button id="compareEvidence" disabled>Compare another file</button>
+          <input id="otherFile" type="file" accept=".json" hidden />
+          <button id="verifyBatch" disabled>Verify batch rerun</button>
+          <button id="forgetEvidence" hidden>Clear saved views</button>
+        </div>
+        <p id="evidenceMessage" role="status"></p>
+        <fieldset id="readinessBody" disabled>
+          <div class="readiness-strip">
+            <div><span id="readinessState"></span><strong id="coverageCount"></strong>
+              <progress aria-label="In-scope source coverage" id="readinessProgress"></progress></div>
+            <div><strong id="readyMatches"></strong>Matched pairs</div>
+            <div><strong id="readyExceptions"></strong>Exception groups</div>
+            <div><strong id="readyRules"></strong>Blocking rules failed</div>
+          </div>
+          <p id="readyScope"></p>
+          <p id="readyCounts"></p>
+          <p id="readyChecks"></p>
+          <p id="verifySummary"></p>
+          <div class="bar">
+            <label>Show <select id="readinessFilter"></select></label>
+            <label>Search <input type="search" id="readinessSearch" placeholder="Source or destination" /></label>
+            <button id="readyPrev">Previous</button><button id="readyNext">Next</button>
+            <span id="readyPage" role="status"></span>
+          </div>
+          <div class="scroll" tabindex="0" role="region" aria-label="Source coverage and rehearsal changes">
+            <table aria-label="Migration readiness by source">
+              <thead id="readyHead"></thead><tbody id="readyRows"></tbody>
+            </table>
+          </div>
+          <p class="ready-note">Coverage counts in-scope and partial sources. Pending scope, separate lineage,
+            unsupported treatments and unevaluated checks prevent readiness. Shared destinations count once per
+            completed pair. Equal counts can hide different records. Review permissions and workflows separately.</p>
+          <div class="bar readiness-tools">
+            <button id="readyBatch">Run batch</button>
+            <label id="rehearsalLabel">Rehearsal <input id="batchName" maxlength="120" value="Rehearsal 1" /></label>
+            <button id="saveEvidence">Save batch results</button>
+            <button id="readyReport">Printable report</button>
+            <button id="readyCsv">Download CSV</button>
+          </div>
+          <p class="ready-note">Downloads cover the full view. Save the project separately.
+            Investigate opens the mapping for a new comparison. Running it clears that pair’s batch result.</p>
+        </fieldset>
+      </dialog>
       <dialog id="batch" aria-labelledby="batchTitle">
         <div class="bar">
           <h2 id="batchTitle">Batch reconciliation</h2>
@@ -319,6 +390,7 @@
         </div>
         <div class="bar">
           <h3>Latest batch results this session</h3>
+          <button id="batchReadiness">Review readiness</button>
           <button id="batchReport">Download summary</button>
         </div>
         <p id="batchSummary"></p>

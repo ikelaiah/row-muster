@@ -28,13 +28,23 @@ flowchart TD
 
 [Batch reconciliation](../src/batch.ts) reads the full inventory when the dialog opens. Only source decisions with Direct or Transformed treatment and In scope or Partial scope enter the list. Readiness requires a destination, both exports, a mapping that passes full comparison validation and all configured crosswalk and related rule files. The dialog blocks editing during execution and captures a fresh approval selection for each queue.
 
-Each approved job calls the same `reconcile` function as an individual run with automatic processing options. The pair and batch abort signals both interrupt the job wait and terminate its worker. The queue advances after a pair cancellation or an error and stops on batch cancellation. The batch closes each result before starting the next job and retains just the status, outcome text and three counts. It does not fetch evidence pages.
+Each approved job calls the same `reconcile` function as an individual run with automatic processing options. The pair and batch abort signals both interrupt the job wait and terminate its worker. The queue advances after a pair cancellation or an error and stops on batch cancellation. The batch captures compact evidence from the completed report and closes the result before starting the next job. It does not fetch evidence pages or retain query handles.
 
-A session-only weak map associates these summaries with source table objects. The workspace invalidates them alongside single-pair results when a dependency changes. Only completed comparisons update inventory coverage. Aggregation sums the latest completed pair counts, including each use of shared destinations. Reports pass through the HTML download review. Only the detailed path supplies table names to the HTML renderer. Batch summaries cannot be imported for rerun verification.
+A session-only weak map associates these summaries with source table objects. The workspace invalidates them alongside single-pair results when a dependency changes. Only completed comparisons update inventory coverage. Aggregation sums the latest completed pair counts, including each use of shared destinations. Reports pass through the HTML download review. Only the detailed path supplies table names to the HTML renderer. HTML summaries are for review. Batch JSON provides a separate, read-only verification baseline.
+
+### Batch evidence and readiness
+
+[Batch evidence](../src/batch-evidence.ts) records one row for every source, identified by its exact inventory name. Each carries the destination, scope, treatment and three SHA-256 digests of canonical JSON. The decision digest covers the current decision including its timestamp and any participating lineage plan. The mapping digest covers the pair configuration without business rules. The rule digest covers the ordered rule array. The app never executes imported settings.
+
+Each completed pair records its completion time, engine version, stable pair result identity, row counts, crosswalk issue count, rule counts and ordered input fingerprints. File roles start with source and destination, followed by the optional crosswalk and related files labelled by one-based rule number. The report identity uses the same [canonicalisation and hashing](#reproducing-results) as pair JSON. It omits volatile execution metrics and time. The raw report stays out of the saved batch. Unfinished and out-of-scope rows have a null result. The outer checksum covers all fields except itself, including rehearsal name, export time and application version.
+
+[The readiness view](../src/readiness.ts) reads the whole inventory when opened. Pending decisions prevent readiness even when the in-scope percentage is 100%. Separate lineage and unsupported treatments remain visible and cannot earn pair coverage. Completed checks can have exceptions. Reproduction and readiness are independent decisions. Each completed pair must have a distinct execution time from its baseline to count as a rerun. Times and checksums cannot authenticate a file.
+
+The importer enforces the size limit, exact fields, supported format, unique sources, ordered file roles, count accounting, status consistency and checksum before replacing a saved view. It never mutates the live result map. Comparison joins both source lists by name, reports missing coverage and checks project, version, scope, mapping and rules before interpreting changes. Rehearsals allow changed inputs. Exact verification requires identical file fingerprints and stable results. Count changes do not identify record-level changes. Detailed evidence stays in the separate pair and history workflows.
 
 ## File contracts
 
-The [Row Muster 1.0.0 JSON Schema](../public/row-muster-1.0.0.schema.json) uses draft-07 and only local references. The same file ships at the root of the static site. Its `oneOf` branches describe complete JSON documents. Use the top-level `format` discriminator before interpreting fields. The application also checks semantics such as field indexes, legal operation settings, exact key references and evidence integrity. Passing structural validation alone cannot authorise a comparison.
+The [Row Muster 1.0.0 JSON Schema](../public/row-muster-1.0.0.schema.json) uses draft-07 and only local references. The same file ships at the root of the static site. Its `oneOf` branches describe the existing document types. The [batch evidence schema](../public/row-muster-batch-1.schema.json) ships separately to preserve the original contract. Use the top-level `format` discriminator before interpreting fields. The application also checks semantics such as field indexes, legal operation settings, exact key references and evidence integrity. Passing structural validation alone cannot authorise a comparison.
 
 | Document | Format | Consumer |
 | --- | --- | --- |
@@ -42,6 +52,7 @@ The [Row Muster 1.0.0 JSON Schema](../public/row-muster-1.0.0.schema.json) uses 
 | Migration inventory, including optional lineage and nested quick mappings | `row-muster/2` | Open project |
 | Portable schema | `row-muster/schema/1` | Import schema |
 | Rehearsal history with findings and decisions | `row-muster-run/1` | Run history |
+| Batch evidence | `row-muster/batch/1` | Migration readiness, saved views and verification |
 | Pair or lineage results | `row-muster/result/1`, `formatVersion` of `1.0.0`, `kind` of `pair` or `lineage` | Check rerun |
 
 The two project identifiers describe different workspaces. Both remain supported. Application versions and document versions evolve separately. Within the 1.x application series, project, schema and history readers should continue accepting valid 1.0 files. A breaking format change requires a new identifier, explicit conversion instructions and tests with earlier documents. Unsupported versions and unknown operations are rejected. Keep originals and save edits as new files. No migration is required for projects, native schemas or histories from 0.9.0.
@@ -122,6 +133,31 @@ Measurements used headless Edge 159.0.4402.78, single-threaded DuckDB-Wasm 1.4.3
 These are observations from one machine. The four-partition trial traded a larger join for fewer file scans. This informed the higher automatic target for rescans. Eight-partition trials used the development build before the version label changed. The four-partition trial overlapped other local checks. The working-set sums sample existing browser processes and can double-count shared pages. They include the browser baseline. Neither memory column measures every allocation. See [benchmark instructions](../CONTRIBUTING.md#verification) to repeat the experiment.
 
 ### Release benchmarks
+
+#### v1.4.0 on Linux
+
+The [release workloads](../CONTRIBUTING.md#verification) ran serially on Linux 6.18.64 with headless Chromium 156.0.8078.79 and DuckDB-Wasm 1.4.3 on an AMD EPYC 9V74 host with a four-CPU quota and 32 GiB memory limit. These are development measurements on this machine. Repeats can reuse a reset worker. Pair timings cover the comparison click through the first page, after file selection and schema discovery.
+
+| Parquet rows per side | Fields | Mode | Trials in order (s) | Median (s) | Target (s) | Highest sampled DuckDB (MiB) |
+| ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| 10,000 | 10 | Staged | 2.042 / 1.440 / 1.524 | 1.524 | < 3 | 16.6 |
+| 100,000 | 12 | Staged | 5.517 / 4.588 | 5.053 | < 15 | 60.5 |
+| 100,000 | 12 | Rescan | 7.119 / 6.510 | 6.815 | — | 33.6 |
+| 1,000,000 | 12 | Rescan | 97.247 | 97.247 | < 120 | 118.4 |
+| 1,000,000 | 12 | Rescan with group totals | 84.511 | 84.511 | < 180 | 118.5 |
+
+All ledgers balanced. Both million-row trials found the expected 1,002 exception groups, and the grouped check flagged three of four totals. Single trials cannot establish the relative cost of adding a rule. Filtering took 53–132 ms. The longest animation frame gap was 330 ms during the million-row rescan, a potential visible pause. Cancellation took 19–106 ms. DuckDB samples omit transient peaks and browser overhead. The four-column reverse-order CSV fixture matched every row and reported 6.231 seconds for 100,000 rows per side and 20.758 seconds for one million.
+
+The [batch benchmark](../tests/readiness.mjs) first opens readiness for an 800-table inventory, including the first page of 50 sources. It then compares 100 distinct pairs with one synthetic CSV record per side, saves evidence, reloads, rebinds and verifies the same 100 pairs. This measures queue overhead and isolation. Larger datasets and optional checks need separate capacity testing.
+
+| Batch benchmark | First trial | Repeat trial | Target |
+| --- | ---: | ---: | ---: |
+| 800 tables to readiness | 327 ms | 208 ms | < 1 s |
+| First 100-pair comparison | 36.773 s | 41.910 s | — |
+| 100-pair comparison after reload | 36.966 s | 34.939 s | — |
+| Open 100-pair evidence | 138 ms | 102 ms | < 2 s |
+
+Both trials reproduced every pair. The browser test observed at most one active worker and none remaining after the final reload. Worker counts do not measure browser heap usage. The separate inventory test displayed the first 50 tables of an 800-table, 20,000-column catalogue in 747 ms against a five-second target. The fictional [SIS rehearsals](user-guide.md#try-an-edumate-to-veracross-migration) cover changed keys, rule failures and a regression in the browser suite.
 
 #### v1.3.0 on Linux
 
@@ -204,5 +240,7 @@ The app does not persist a session across reloads. The privacy suite rejects une
 [The build helper](../scripts/parquet.mjs) checks a cached DuckDB v1.4.3 `wasm_mvp` Parquet extension against its pinned SHA-256 digest. If absent, it downloads it from the official DuckDB extension repository. To build offline with dependencies already installed, prepopulate `public/extensions/v1.4.3/wasm_mvp/parquet.duckdb_extension.wasm`. Update the version, platform and checksum together when upgrading DuckDB. The worker loads this signed extension explicitly from the same site only for Parquet inputs. Keep the complete directory layout when hosting the static build.
 
 `npm run build` type-checks, bundles the site and adds licence texts. [CI and Pages](../.github/workflows/ci.yml) installs locked dependencies and runs the browser suite in Chromium on Ubuntu. Pull requests receive read-only repository access. Only successful runs on `main` can pass their static artifact to the deployment job, which has Pages and identity-token permissions.
+
+The [tag workflow](../.github/workflows/release.yml) checks the package version and main ancestry, runs the full suite and [packages the tested site](../scripts/package-release.sh). Only the publishing job gets repository contents write access. It checks the artifact digest, ZIP checksum and release tag commit before creating a release, then downloads both assets and verifies them. [Scheduled benchmarks](../.github/workflows/benchmarks.yml) run separately and warn about timing targets while keeping correctness assertions mandatory.
 
 GitHub Pages serves the current verified main build. A tagged release provides a fixed ZIP and a separate whole-file SHA-256 checksum. To restore a previous site, revert the affected changes through normal review and let CI deploy the resulting commit. Existing release tags stay intact.

@@ -18,6 +18,7 @@ Choose **Mismatch** under **Investigate**, then **Inspect** student `0000025`. T
 | --- | --- |
 | Can I plan a migration before the exports arrive? | **Import schema** reads Db2 and INFORMATION_SCHEMA catalogues, selected SQL DDL and schema JSON. |
 | Which tables are in scope, and who agreed to exclusions? | **Migration inventory** records decisions, owners, reasons and dependencies. |
+| Which tables still need attention? | [Migration readiness](docs/user-guide.md#review-migration-readiness) shows coverage, rule failures and outstanding work across all source tables. |
 | Can I run several comparisons together? | [Batch reconciliation](docs/user-guide.md#run-a-batch) checks readiness, runs approved pairs in sequence and summarises the results. |
 | Did one invoice become the right tuition and fee entries? | **Record lineage** traces splits and merges, checks relationships and reconciles group totals. |
 | Did a field get renamed, reformatted or assigned a new ID? | **Map fields** previews transformations and validates identifier crosswalks, including composite keys. |
@@ -36,6 +37,14 @@ Choose **Mismatch** under **Investigate**, then **Inspect** student `0000025`. T
 In **Migration inventory**, use **Add exports** on each side to match CSV or Parquet files by table name. Set scope, assign a destination and review the mapping for each pair. Open **Batch reconciliation**, check the pairs you approve and choose **Run all approved comparisons**. Each comparison runs locally. If one export is unreadable, the remaining pairs still run.
 
 **Download summary** offers aggregate totals or a report with table names. [Run a batch](docs/user-guide.md#run-a-batch) explains how to fix blocked pairs, retry unfinished work and investigate individual results.
+
+## Review a school migration
+
+In **Migration inventory**, expand **Try an Edumate → Veracross rehearsal**. Load the fictional migration and run the five approved pairs. Choose **Review readiness** and save the batch. Repeat with the second set of exports. The overall exception count falls from three to one, but one enrolment has gone missing. Filter to **Regression** to find it.
+
+The example uses invented exports for students, guardians, relationships, enrolments and balances. It runs locally without a vendor connection. **Ready for review** only covers the source inventory and configured checks. The school must separately confirm permissions, business workflows and extract completeness.
+
+[Walk through the three rehearsals](docs/user-guide.md#try-an-edumate-to-veracross-migration) · [Verify a batch rerun](docs/user-guide.md#save-and-verify-a-batch) · [Compare two saved batches](docs/user-guide.md#compare-rehearsals-across-tables)
 
 ## Reproduce a result
 
@@ -89,7 +98,7 @@ Select the [**Data privacy** shield](docs/user-guide.md#data-privacy) to review 
 
 **HTML report** and **Printable report** start with **Download totals**. This choice omits names, record values, notes and fingerprints. Counts may still be sensitive. Select **Download details** when the recipient needs the configuration or evidence. Check the contents before sharing any download. Row Muster does not encrypt these files.
 
-Save your project and rehearsal history separately before closing the tab. Projects contain definitions and settings. Rebind the exports when reopening them. History includes finding evidence and reviewer notes. [Choose what to share](docs/user-guide.md#read-and-retain-evidence) · [Keyboard navigation](docs/user-guide.md#keyboard-navigation)
+Save your project, batch results and rehearsal history separately before closing the tab. Projects contain definitions and settings. Rebind the exports when reopening them. History includes finding evidence and reviewer notes. [Choose what to share](docs/user-guide.md#read-and-retain-evidence) · [Keyboard navigation](docs/user-guide.md#keyboard-navigation)
 
 Quick compare checks one table pair. Lineage plans check one-to-many splits and many-to-one merges using explicit keys, link limits and selected values. Many-to-many flows and chained transformations require separate verification. Working data and results must fit in browser memory. A successful comparison covers only the supplied data, configured mappings and checks.
 
