@@ -108,9 +108,18 @@ try {
   assert.match(await row('Broken').innerText(), /Not run/)
   assert.match(await text('batchSummary'), /0 of 6 compared/)
   await click('batchRetry')
+  // A reset worker can finish this tiny pair between Playwright polls. Click
+  // Skip on the first source read, before the malformed CSV can fail the job.
+  await el('batchProgress').evaluate(progress => {
+    const observer = new MutationObserver(() => {
+      if (!progress.textContent.includes('Pair 2 of 3 · Broken · Reading source')) return
+      observer.disconnect()
+      const skip = document.getElementById('batchSkip')
+      if (skip.checkVisibility()) skip.click()
+    })
+    observer.observe(progress, { childList: true })
+  })
   await click('batchRun')
-  await el('batchProgress').getByText(/Pair 2 of 3/).waitFor({ timeout: 60000 })
-  await click('batchSkip')
   await el('batchProgress').getByText(/Batch finished/).waitFor({ timeout: 60000 })
   assert.match(await row('Broken').innerText(), /Cancelled/)
   assert.match(await row('Partial').innerText(), /Exceptions/)
