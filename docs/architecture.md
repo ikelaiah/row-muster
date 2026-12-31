@@ -28,7 +28,7 @@ flowchart TD
 
 [Batch reconciliation](../src/batch.ts) reads the full inventory when the dialog opens. Only source decisions with Direct or Transformed treatment and In scope or Partial scope enter the list. Readiness requires a destination, both exports, a mapping that passes full comparison validation and all configured crosswalk and related rule files. The dialog blocks editing during execution and captures a fresh approval selection for each queue.
 
-Each approved job calls the same `reconcile` function as an individual run with automatic processing options. The pair and batch abort signals both interrupt the job wait and terminate its worker. The queue advances after a pair cancellation or an error and stops on batch cancellation. The batch releases each worker before starting the next job and retains just the status, outcome text and three counts. It does not fetch evidence pages.
+Each approved job calls the same `reconcile` function as an individual run with automatic processing options. The pair and batch abort signals both interrupt the job wait and terminate its worker. The queue advances after a pair cancellation or an error and stops on batch cancellation. The batch closes each result before starting the next job and retains just the status, outcome text and three counts. It does not fetch evidence pages.
 
 A session-only weak map associates these summaries with source table objects. The workspace invalidates them alongside single-pair results when a dependency changes. Only completed comparisons update inventory coverage. Aggregation sums the latest completed pair counts, including each use of shared destinations. Reports pass through the HTML download review. Only the detailed path supplies table names to the HTML renderer. Batch summaries cannot be imported for rerun verification.
 
@@ -95,11 +95,13 @@ The common subset carries names, table or view kinds, synonyms and column member
 3. [Crosswalk validation](../src/crosswalk.ts) checks both directions before pairing rows. Separate groups keep ambiguous or untranslated keys from accidentally matching a destination with the same text.
 4. [Profiling](../src/profiling.ts) builds one histogram at a time before exclusions. [Business checks](../src/rules.ts) use validated rule types and original fields. Literal comparisons use bound parameters. No imported rule can supply a script or SQL expression. Group totals and relationship checks include groups that appear on only one side.
 5. The engine partitions key groups by hash. Exact key equality determines membership. Repeated source keys and conflicting destination copies remain unresolved. Identical extra destination copies are counted separately. For each export the sum of row dispositions must equal its input count or the result is withheld.
-6. [Exports](../src/export.ts) separate aggregate reports from row-level CSV evidence. The UI pages exception groups and retrieves supporting records on demand. A blocking rule failure can fail a run with no reconciliation exceptions.
+6. [Exports](../src/export.ts) separate aggregate reports from row-level CSV evidence. The UI pages keys, counts, status and field mismatch flags. It fetches complete records on inspection. A blocking rule failure can fail a run with no reconciliation exceptions.
 
 ## Large export processing
 
 [Storage selection](../src/processing.ts) is session-only. Automatic mode rescans the selected files when their combined size reaches 128 MiB or the mapped Parquet columns represent at least eight million cells. Otherwise it stages projected rows in DuckDB temporary tables. These thresholds guide execution and do not predict peak memory. File-backed views reuse the same SQL expressions for rescanning, including in drill-down and history capture.
+
+Staging stores one column per distinct SQL expression. A temporary view restores the positional names used by profiles, rules, transformations and inspection. For an unchanged text field the group comparison uses the raw value directly. The exception ledger omits its duplicate expected value and reconstructs that alias when streaming downloads and history. Rescan mode keeps the file-backed projections.
 
 For each comparison, the larger physical row count determines the number of partitions. The default target is 125,000 rows per side for staged data and 250,000 for rescans. Above 12 mapped fields, scale the target by 12 divided by the field count. Users can override it. Hash the exact mapped key tuple and, when present, the crosswalk lane. Both sides use the same divisor. Group rows before joining to avoid multiplying copies. Discard matched intermediates after each partition. A single key can exceed the target. The report records the largest key and actual partition size on either side.
 
@@ -121,7 +123,34 @@ These are observations from one machine. The four-partition trial traded a large
 
 ### Release benchmarks
 
-The v0.9.0 tests used the same Windows machine, browser, DuckDB version and deterministic Parquet fixture described above. The 10-field variant drops two low-cardinality integers. [Reproduction commands](../CONTRIBUTING.md#verification) include the exact parameters. These measurements describe individual trials. They do not establish supported size limits or a timing guarantee.
+#### v1.3.0 on Linux
+
+The [release workloads](../CONTRIBUTING.md#verification) use the deterministic Parquet fixture above. The 10-field case omits two low-cardinality integers. Measurements used headless Chromium 156.0.8078.79, single-threaded DuckDB-Wasm 1.4.3 and Linux 6.18.64 on an AMD EPYC 9V74 host with a four-CPU quota and a 32 GiB memory limit. The baseline used the v1.2.0 production build on the same machine.
+
+Each workload starts in a new browser. Timing begins at **Compare exports** and includes fingerprinting, comparison and rendering the first page. File selection and schema discovery happen first. In v1.3.0 even the first comparison can reuse the worker that inspected the Parquet files. Repeats run in the same tab. Memory figures show the highest DuckDB allocation sampled during comparison. Linux runs did not measure total browser memory or transient peaks.
+
+| Rows per side | Fields | Storage | v1.2.0 median (s) | v1.3.0 trials in order (s) | Target (s) | Sampled MiB, v1.2.0 → v1.3.0 |
+| ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| 10,000 | 10 | Staged | 7.177 | 2.557 / 2.053 / 1.531 | < 3 | 24.0 → 16.6 |
+| 100,000 | 12 | Staged | 11.783 | 6.072 / 4.974 | < 15 | 87.0 → 60.5 |
+| 1,000,000 | 12 | Rescan | 113.843 | 90.383 | < 120 | 144.0 → 118.4 |
+| 1,000,000 | 12 | Rescan with group totals | — | 105.413 | < 180 | — → 118.5 |
+
+All three 10,000-row comparisons finished within three seconds. The staged medians were 2.053 seconds at 10,000 rows and 5.523 seconds at 100,000. In an earlier development run these medians were 1.490 and 6.276 seconds. Scheduling and worker startup can affect the timing, so use representative data on the intended machine.
+
+The baseline used the same number of trials for each pair workload. Its 10,000-row times were 7.177, 7.788 and 6.693 seconds. Its 100,000-row times were 11.701 and 11.865 seconds. Each million-row case used four partitions. Single trials give little evidence about relative speed. For example, an earlier development run without group totals took 110.379 seconds with the same 118.4 MiB sample. The two million-row comparisons each returned 998,999 matches, 1,000 mismatches, one missing key and one excess copy. Three of four group totals failed as expected.
+
+Across the four workloads, filtering to **Mismatch** took 66–141 ms. The largest gap between animation frames was 193 ms during the grouped comparison. Each workload ended with a separate cancellation test. The UI reported cancellation in 16–62 ms. Browser memory can take longer to return to the operating system.
+
+A separate storage comparison used the same 100,000-row inputs twice per mode. Staging took a median 7.210 seconds with 60.5 MiB sampled. Rescanning reduced that sample to 33.6 MiB and took 8.427 seconds. This illustrates why **Automatic** favours staging for smaller inputs and why rescanning can help on a memory-constrained machine.
+
+The [CSV benchmark](../tests/browser.mjs) uses four columns, reverse ordering and no planted exceptions. All rows matched. The app reported 7.700 seconds for 100,000 rows per side and 21.297 seconds for one million. These times use the app's own timer and a different workload.
+
+The [inventory test](../tests/inventory.mjs) imported a Db2 CSV with 800 tables and 20,000 columns. It took 638 ms from file selection to the count and first 50 tables appearing, within the five-second target. The test also checked the saved column counts.
+
+#### v0.9.0 on Windows
+
+The v0.9.0 tests used the same Windows machine, browser, DuckDB version and deterministic Parquet fixture described above. The 10-field variant drops two low-cardinality integers. Use two repetitions for the 10,000-row case when following the [reproduction commands](../CONTRIBUTING.md#verification) for this older release. These measurements describe individual trials. They do not establish supported size limits or a timing guarantee.
 
 | Rows per side | Fields | Storage | First / repeat (s) | Target (s) | Filtered page (ms) | Longest frame gap (ms) | Cancel (ms) |
 | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
@@ -160,7 +189,11 @@ The UI validates the complete history structure, chronological order, references
 
 The worker uses an in-memory database with a 1,200 MB DuckDB memory limit, a disabled temporary directory and extension autoloading disabled. Browser, UI and WebAssembly allocations add overhead. Batching limits intermediate comparisons, while staged data, high-cardinality histograms and large failure sets still require memory. CSV downloads also need room for the resulting Blob.
 
-Cancellation terminates the worker. A [job wait](../src/jobs.ts) also stops awaiting a pending query when its worker terminates. A pair comparison publishes its inventory state after the initial evidence and crosswalk requests and the final cancellation check. Completed comparisons retain their worker for inspection. Previews and profile-only runs release their worker on completion.
+Cancellation terminates the worker. A [job wait](../src/jobs.ts) also stops awaiting a pending query when its worker terminates. A pair comparison publishes its inventory state after the initial evidence and crosswalk requests and the final cancellation check. Completed interactive comparisons retain their worker for inspection. Previews and profile-only runs terminate their worker on completion.
+
+[Worker management](../src/data.ts) keeps at most one idle worker for 30 seconds after a successful Parquet schema read or an eligible comparison closes. Before reuse it closes the connection, drops registered files and resets DuckDB. Each new connection opens an in-memory database and reapplies the session settings. Every comparison still fingerprints and reads the selected files. Closing the page clears the idle worker.
+
+WebAssembly memory can stay allocated after a reset. The [pair engine](../src/engine.ts) limits reuse to jobs with at most 100,000 rows per side, 8 MiB of combined input and 64 MiB of sampled DuckDB allocations. Business rules, advanced profiles and crosswalks disable reuse after a comparison. Errors, cancellations, failed resets and reads still in progress at close retire the worker. Closed results reject further queries. Lineage runs use a dedicated worker.
 
 [Download review](../src/report.ts) resets its choice on every opening. Summary HTML is built from selected totals and fixed labels. This keeps project definitions, user-entered notes and record values outside the summary renderer. The paired result, lineage and rehearsal views each select their own counts. The separate detailed formats retain their existing evidence. Exports are unencrypted and remain on disk after session clearing.
 

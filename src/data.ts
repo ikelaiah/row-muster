@@ -7,8 +7,57 @@ export function database() {
   return new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), new Worker(workerUrl))
 }
 
+// Keep at most one reset worker for a short handoff between Parquet inspections
+// and comparisons. No connection or registered file may cross that boundary.
+type Connection = duckdb.AsyncDuckDBConnection
+const initialised = new WeakSet<duckdb.AsyncDuckDB>()
+let idle: { ready: Promise<duckdb.AsyncDuckDB | undefined>; timer: number } | undefined
+
+export function clearIdleWorker() {
+  if (!idle) return
+  clearTimeout(idle.timer)
+  void idle.ready.then((db) => db?.terminate())
+  idle = undefined
+}
+
+export async function acquireDatabase(signal?: AbortSignal) {
+  const previous = idle
+  idle = undefined
+  if (previous) {
+    clearTimeout(previous.timer)
+    const db = await previous.ready
+    if (signal?.aborted) {
+      await db?.terminate()
+      signal.throwIfAborted()
+    }
+    if (db) return db
+  }
+  signal?.throwIfAborted()
+  return database()
+}
+
+async function resetWorker(con: Connection) {
+  const db = con.bindings
+  try {
+    await con.close()
+    await db.dropFiles()
+    await db.reset()
+    return db
+  } catch {
+    await db.terminate()
+  }
+}
+
+export function releaseDatabase(con: Connection) {
+  clearIdleWorker()
+  idle = { ready: resetWorker(con), timer: window.setTimeout(clearIdleWorker, 30000) }
+}
+
 export async function openDatabase(db: duckdb.AsyncDuckDB) {
-  await db.instantiate(wasm)
+  if (!initialised.has(db)) {
+    await db.instantiate(wasm)
+    initialised.add(db)
+  }
   await db.open({ path: ':memory:', query: { castBigIntToDouble: true } })
   const con = await db.connect()
   await con.query(
@@ -20,7 +69,6 @@ export async function openDatabase(db: duckdb.AsyncDuckDB) {
 export const isParquet = (file: File) => /\.(parquet|pq)$/i.test(file.name)
 export const format = (file: File) => (isParquet(file) ? 'Parquet' : 'CSV')
 
-type Connection = duckdb.AsyncDuckDBConnection
 const loaded = new WeakSet<Connection>()
 export async function loadParquet(con: Connection) {
   if (loaded.has(con)) return
@@ -134,15 +182,17 @@ export async function inspectExport(file: File): Promise<Metadata> {
   if (cached) return cached
   if (!isParquet(file)) return { names: await headers(file) }
   await checkFooter(file)
-  const db = database()
+  const db = await acquireDatabase()
   try {
     const con = await openDatabase(db)
     const { names, rows, types } = await bindExport(db, con, 'inspect', file)
     const result = { names, rows, types }
     metadata.set(file, result)
+    releaseDatabase(con)
     return result
-  } finally {
+  } catch (error) {
     await db.terminate()
+    throw error
   }
 }
 export const exportHeaders = async (file: File) => (await inspectExport(file)).names

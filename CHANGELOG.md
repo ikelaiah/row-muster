@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0](https://github.com/ikelaiah/row-muster/releases/tag/v1.3.0) · Faster comparisons and lower memory use
+
+- Reuse a reset DuckDB worker briefly after Parquet inspection and small comparisons, including eligible pairs in a batch. Every comparison reads and fingerprints its own inputs.
+- Store repeated mappings and unchanged text once in staged data. Load record values on demand in **Inspect** and retain full evidence in downloads and rehearsal history.
+- Compare [timings and sampled DuckDB memory](docs/architecture.md#release-benchmarks) with v1.2.0 on the same synthetic Parquet exports.
+
+Project, schema, history and result formats are unchanged. Reopen saved projects and bind the exports again. **Check rerun** requires matching application and engine versions. Use the original release to verify earlier results or save a new baseline with 1.3.0.
+
 ## [1.2.0](https://github.com/ikelaiah/row-muster/releases/tag/v1.2.0) · Batch reconciliation
 
 - Review ready and blocked Direct and Transformed pairs in **Migration inventory → Batch reconciliation**. Approve individual pairs or all ready pairs and run them sequentially in the browser.

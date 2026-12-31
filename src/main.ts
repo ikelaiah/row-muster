@@ -1,5 +1,5 @@
 import './inventory.css'
-import { exportHeaders, format, inspectExport, parquetRows } from './data'
+import { clearIdleWorker, exportHeaders, format, inspectExport, parquetRows } from './data'
 import { partitionPlan } from './processing'
 import { hasHistory, openHistory } from './history-view'
 import { editor, showRules, showProfiles, ruleSummary } from './quality'
@@ -753,6 +753,7 @@ get('cancel').onclick = () => active?.abort()
 window.addEventListener('pagehide', () => {
   active?.abort()
   discard()
+  clearIdleWorker()
 })
 
 function mappingChanged() {

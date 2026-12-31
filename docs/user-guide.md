@@ -39,6 +39,10 @@ Select a flat, unencrypted `.parquet` or `.pq` file. Row Muster reads its schema
 - **Target rows per partition** controls how many keys are processed together. Automatic mode reduces the target for wide mappings. Choose fewer rows if a join runs out of memory. All copies of a key stay together, so a heavily repeated key can exceed the target. Inspect duplicate identifiers when the results flag skew.
 - The reconciliation summary shows the largest partition and key group on either side. DuckDB memory samples exclude browser overhead and can miss short peaks. JSON results and the detailed HTML report include processing details. Settings apply to the session and reset on reload.
 
+You can use the same mappings and saved projects in 1.3.0. With staged storage, fields that share a source column and transformation can share one stored value. Choose **Inspect** for the original and expected values. Exception downloads and history still include the detailed evidence.
+
+After reading Parquet headings or finishing a small comparison, Row Muster can keep one reset worker ready for up to 30 seconds. Each comparison reads and fingerprints the selected files again. **Clear session** reloads the app and discards the worker.
+
 Partitions apply to pair reconciliation. Crosswalks, advanced profiles, business rules, lineage groups, large exception lists and downloads still need memory. Try fewer mapped fields or turn off optional profiling when investigating a memory limit. **Cancel** stops analysis and discards the partial result.
 
 ### When identifiers change
@@ -277,7 +281,7 @@ The check leaves the current result and inventory status unchanged. It compares 
 | Lineage | One anchor with one or more member tables for a split or merge. Review many-to-many or chained migrations separately. |
 | Processing | DuckDB has a 1,200 MB memory limit. The browser, worker and downloads need additional memory. Partitioning cannot split a single key group. |
 
-There is no guaranteed row capacity. The [measured workloads](architecture.md#release-benchmarks) include one million narrow rows per side on one Windows machine. In those trials the smallest comparison missed its three-second target. Test representative data on the intended machine. Confirm extract completeness, cut-off dates and approval of the mapping independently.
+There is no guaranteed row capacity. The [measured workloads](architecture.md#release-benchmarks) include one million narrow rows per side on Linux and Windows. The 10,000-row Parquet comparison met its three-second target in the v1.3.0 Linux trials. File selection and schema discovery happened before timing began. Test representative data on the intended machine. Confirm extract completeness, cut-off dates and approval of the mapping independently.
 
 ## Read and retain evidence
 
