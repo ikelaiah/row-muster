@@ -266,3 +266,51 @@
 #batchRows tr:has(:checked) {
   background: var(--green-wash);
 }
+
+#readiness {
+  width: min(1160px, 96vw);
+  overflow-wrap: anywhere;
+}
+#readiness h2, #readyBatch, #readinessSearch {
+  margin-right: auto;
+}
+#readiness p { margin: 7px 0; font-size: 14px; }
+#readinessBody { min-width: 0; padding: 0; border: none; margin: 0; }
+#readiness .bar { gap: 9px; margin: 12px 0; }
+#readiness input, #readiness select, #readiness label { max-width: 100%; min-width: 0; }
+.readiness-tools { padding: 12px; background: var(--wash); border-radius: var(--radius); }
+#readiness .scroll { max-height: 34vh; }
+#readiness .ready-note, #readinessProject { color: var(--muted); }
+#readinessState, #verifySummary, #readyRows th { font-weight: 650; }
+#readinessState { display: block; color: #904307; }
+#readinessState.complete { color: var(--green); }
+#readyRows th { position: static; white-space: normal; background: white; color: var(--ink); text-align: left; min-width: 115px; }
+#readyRows td { min-width: 90px; }
+#readyRows small { display: block; color: var(--muted); }
+#readinessProgress { width: 100%; height: 10px; }
+#sisExamples { margin-top: 16px; }
+#sisExamples .bar { margin-top: 10px; }
+#readyRows .decline { color: #992e1a; background: #fff3ef; font-weight: 650; }
+#readyRows .gain { color: var(--green); font-weight: 650; }
+.readiness-strip:has(.complete) { background: var(--green-wash); }
+.readiness-strip {
+  display: grid;
+  grid-template-columns: 2fr repeat(3, 1fr);
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  background: #edf3f6;
+  padding: 14px 18px;
+  border-radius: var(--radius);
+}
+.readiness-strip strong { display: block; color: var(--ink); font-size: 21px; }
+#readyBatch, #openReadiness {
+  background: var(--green);
+  border-color: var(--green);
+  color: white;
+}
+@media (max-width: 720px) {
+  .readiness-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px; }
+  .readiness-strip strong { font-size: 17px; }
+  #readiness label { display: grid; }
+}

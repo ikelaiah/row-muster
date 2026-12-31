@@ -12,3 +12,4 @@ public/extensions/
 playwright-report/
 test-results/
 .DS_Store
+*.rowmuster-batch.json

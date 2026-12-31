@@ -1,3 +1,4 @@
+import { sisDemo } from './sis-demo'
 import { batchDialog, pairStatus, type AuxiliaryFiles } from './batch'
 import { lineageEditor, eligible } from './lineage-editor'
 import { lineageDemo } from './lineage-demo'
@@ -65,7 +66,8 @@ function csvCell(s: string | number | null) {
 
 export function workspace(
   edit: (t: Table, p: Project, bindings: Pair<File | undefined>) => void,
-  auxiliary: (t: Table) => AuxiliaryFiles
+  auxiliary: (t: Table) => AuxiliaryFiles,
+  bindWalk: (t: Table, file: File) => void
 ) {
   let model = empty()
   let dirty = false
@@ -74,7 +76,15 @@ export function workspace(
   let filtered: Table[] = []
   const files = new Map<string, File>()
   const results = new Map<string, string>()
-  const batch = batchDialog(() => model, files, auxiliary, results, refresh)
+  function review(t: Table) {
+    const d = current(t)
+    if (executable(d)) {
+      const dest = targets().get(d.target)!
+      edit(t, plan(t, dest), [files.get(ref(t)), files.get(ref(dest))])
+    } else if (eligible(t, 'Split') || eligible(t, 'Merge')) lineage.open(t)
+    else classify([t])
+  }
+  const batch = batchDialog(() => model, files, auxiliary, results, refresh, review)
   function invalidate(t: Table) {
     batch.delete(t)
     results.delete(t.name)
@@ -227,10 +237,7 @@ export function workspace(
           actions.append(button('Lineage', () => lineage.open(t)))
         if (executable(d))
           actions.append(
-            button(t.mapping ? 'Review' : 'Map', () => {
-              const dest = targets().get(d.target)!
-              edit(t, plan(t, dest), [files.get(ref(t)), files.get(ref(dest))])
-            })
+            button(t.mapping ? 'Review' : 'Map', () => review(t))
           )
       }
       const tag = document.createElement('span')
@@ -702,6 +709,7 @@ export function workspace(
 
   function load(p: Inventory) {
     model = validateInventory(p)
+    batch.reset()
     input('migrationName').value = p.name
     select('side').value = 'Source'
     files.clear()
@@ -724,6 +732,18 @@ export function workspace(
     refresh()
     message('Fictional invoices and receipts. Use Record lineage to review either plan.')
     lineage.open()
+  }
+  get('sisDemo').onclick = () => {
+    if (!replace()) return
+    const round = Number(select('sisRound').value)
+    const example = sisDemo(round)
+    load(example.project)
+    for (const [id, file] of example.files) bind(id, file)
+    bindWalk(example.student, example.walk)
+    input('batchName').value = 'Rehearsal ' + round
+    changed()
+    refresh()
+    message('Fictional rehearsal ' + round + ' loaded. Open Batch reconciliation and review all five pairs.')
   }
   get('school').onclick = () => {
     if (!replace()) return

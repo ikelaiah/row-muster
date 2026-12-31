@@ -1,6 +1,8 @@
 import { version } from './project'
 
 const content = {
+  evidence: 'Project, rehearsal and table names, counts, rule outcomes and input and configuration fingerprints.',
+  readiness: 'Table names, coverage, statuses, counts and rehearsal changes, including filtered rows.',
   batch: 'Source and destination table names, pair statuses and counts.',
   pair: 'Project rules, literal settings, schema names and input fingerprints.',
   lineage: 'Table names, lineage checks, scope decisions and input fingerprints.',

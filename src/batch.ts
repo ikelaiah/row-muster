@@ -1,3 +1,5 @@
+import { capturePair, type BatchOutcome } from './batch-evidence'
+import { readinessDialog } from './readiness'
 import { reconcile, type Run } from './engine'
 import { download } from './export'
 import { current, included, ref, type Inventory, type Table } from './inventory'
@@ -7,11 +9,7 @@ import { reviewExport, tableReport, type ReportTable } from './report'
 
 export type AuxiliaryFiles = { walk?: File; related?: ReadonlyMap<number, File> }
 type Job = AuxiliaryFiles & { files: Pair<File>; mapping: Project }
-type Outcome = {
-  status: string
-  detail: string
-  counts?: { source: number; destination: number; exceptions: number }
-}
+type Outcome = BatchOutcome & { detail: string }
 type Entry = { table: Table; job?: Job; outcome: Outcome }
 
 export function pairStatus(state: string) {
@@ -48,15 +46,12 @@ async function compare(job: Job, signal: AbortSignal, progress: (step: string) =
   let run: Run | undefined
   try {
     run = await waitForJob(signal, reconcile(job.files, job.mapping, signal, progress, job.walk, job.related))
-    const { profiles, counts, outcome, translation } = run.report
+    const { outcome, translation } = run.report
+    const result = await waitForJob(signal, capturePair(run.report))
     return {
       status: pairStatus(run.state),
       detail: outcome + (translation ? ' · ' + translation.problems + ' crosswalk issues' : ''),
-      counts: {
-        source: Number(profiles[0].total),
-        destination: Number(profiles[1].total),
-        exceptions: counts.exceptions
-      }
+      result
     }
   } catch (e) {
     if (signal.aborted) return { status: 'Cancelled', detail: 'No result. Approve again to retry.' }
@@ -65,7 +60,7 @@ async function compare(job: Job, signal: AbortSignal, progress: (step: string) =
       detail: e instanceof InputError ? e.message : 'Check file access, format, encoding and memory.'
     }
   } finally {
-    // The interactive investigator keeps its worker alive. A batch retains only counts.
+    // The interactive investigator keeps its worker alive. Batch evidence has no live handles.
     run?.close()
   }
 }
@@ -73,7 +68,8 @@ async function compare(job: Job, signal: AbortSignal, progress: (step: string) =
 function summary(entries: Entry[]) {
   const statuses = new Map<string, number>()
   let source = 0, destination = 0, exceptions = 0, completed = 0
-  for (const { outcome: { status, counts } } of entries) {
+  for (const { outcome: { status, result } } of entries) {
+    const counts = result?.counts
     statuses.set(status, (statuses.get(status) ?? 0) + 1)
     if (!counts) continue
     completed++
@@ -88,7 +84,8 @@ function summary(entries: Entry[]) {
   }
 }
 
-function rowCounts({ counts }: Outcome) {
+function rowCounts({ result }: Outcome) {
+  const counts = result?.counts
   return counts ? [counts.source, counts.destination, counts.exceptions] : ['—', '—', '—']
 }
 
@@ -163,7 +160,8 @@ export function batchDialog(
   files: ReadonlyMap<string, File>,
   auxiliary: (table: Table) => AuxiliaryFiles,
   results: Map<string, string>,
-  refresh: () => void
+  refresh: () => void,
+  investigate: (table: Table) => void
 ) {
   const latest = new WeakMap<Table, Outcome>()
   const dialog = el('batch') as HTMLDialogElement
@@ -187,7 +185,7 @@ export function batchDialog(
     run.onclick = retry.onclick = all.onchange = el('batchReport').onclick = null
     progress.textContent = el('batchSummary').textContent = ''
   }
-  el('openBatch').onclick = () => {
+  function collect() {
     const entries: Entry[] = []
     for (const table of inventory().tables) {
       const d = current(table)
@@ -196,6 +194,17 @@ export function batchDialog(
       if (typeof job === 'string') entries.push({ table, outcome: { status: 'Blocked', detail: job } })
       else entries.push({ table, job, outcome: latest.get(table) ?? { status: 'Not run', detail: 'Ready' } })
     }
+    return entries
+  }
+  const readiness = readinessDialog(
+    inventory, () => new Map(collect().map(e => [e.table, e.outcome])), investigate
+  )
+  el('batchReadiness').onclick = () => {
+    dialog.close()
+    el('openReadiness').click()
+  }
+  el('openBatch').onclick = () => {
+    const entries = collect()
     const rows = entries.map(renderRow)
     const ready = rows.filter(({ entry }) => entry.job)
     function selection() {
@@ -210,7 +219,8 @@ export function batchDialog(
     function controls() {
       for (const { approve } of ready) approve.disabled = !!active
       all.disabled = !!active || !ready.length
-      retry.disabled = !!active || !ready.some(({ entry }) => !entry.outcome.counts)
+      retry.disabled = !!active || !ready.some(({ entry }) => !entry.outcome.result)
+      control('batchReadiness').disabled = !!active
       control('batchReport').disabled = !!active || !entries.length
       control('closeBatch').disabled = !!active
       run.hidden = !!active
@@ -224,7 +234,7 @@ export function batchDialog(
       selection()
     }
     retry.onclick = () => {
-      for (const { approve, entry } of ready) approve.checked = !entry.outcome.counts
+      for (const { approve, entry } of ready) approve.checked = !entry.outcome.result
       selection()
     }
     el('batchReport').onclick = () => report(entries)
@@ -251,7 +261,7 @@ export function batchDialog(
           step('Starting local engine')
           entry.outcome = await compare(entry.job!, signal, step)
           latest.set(table, entry.outcome)
-          if (entry.outcome.counts) results.set(table.name, entry.outcome.status)
+          if (entry.outcome.result) results.set(table.name, entry.outcome.status)
           update(entry.outcome)
           approve.checked = false
           if (!controller.signal.aborted) finished++
@@ -272,5 +282,5 @@ export function batchDialog(
     controls()
     dialog.showModal()
   }
-  return latest
+  return { delete: (t: Table) => latest.delete(t), reset: readiness.reset }
 }

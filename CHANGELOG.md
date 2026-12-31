@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.4.0](https://github.com/ikelaiah/row-muster/releases/tag/v1.4.0) · Migration readiness and batch verification
+
+- Review coverage for every source, including pending decisions, excluded tables and separate lineage work. Investigate discrepancies and export totals, printable details or CSV.
+- Save [batch evidence](docs/user-guide.md#save-and-verify-a-batch), check a fresh rerun or compare two saved rehearsals. Imported files stay read-only.
+- Try three [fictional Edumate to Veracross rehearsals](docs/user-guide.md#try-an-edumate-to-veracross-migration) covering student IDs, guardian links, enrolments and household balances.
+- Add browser benchmarks for a 100-pair rerun, scheduled timing checks and automated ZIP and checksum publication for release tags.
+
+The new `row-muster/batch/1` format has its own [JSON Schema](public/row-muster-batch-1.schema.json). Existing project, schema, history and pair or lineage result formats are unchanged. Use matching application and engine versions for exact rerun verification.
+
 ## [1.3.0](https://github.com/ikelaiah/row-muster/releases/tag/v1.3.0) · Faster comparisons and lower memory use
 
 - Reuse a reset DuckDB worker briefly after Parquet inspection and small comparisons, including eligible pairs in a batch. Every comparison reads and fingerprints its own inputs.

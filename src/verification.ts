@@ -18,9 +18,13 @@ function comparable(report: Report) {
   return rest
 }
 
+export function resultIdentity(report: Report) {
+  return digest(canonical(comparable(report)))
+}
+
 export async function resultDocument(report: Report) {
   const kind = 'plan' in report ? 'lineage' : 'pair'
-  const identity = await digest(canonical(comparable(report)))
+  const identity = await resultIdentity(report)
   const body = { format, formatVersion, kind, ...report, identity }
   return { ...body, checksum: await digest(canonical(body)) }
 }

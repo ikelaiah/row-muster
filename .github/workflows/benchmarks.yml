@@ -1,0 +1,30 @@
+name: Performance checks
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 5 * * 1'
+
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BROWSER_CHANNEL: chromium
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run benchmark
+      - run: node tests/readiness.mjs --stress
+      - run: node tests/storage-benchmark.mjs 10000 3 parquet staged 0 10
+      - run: node tests/storage-benchmark.mjs 100000 2 parquet staged
+      - run: node tests/storage-benchmark.mjs 1000000 1 parquet rescan
+      - run: node tests/storage-benchmark.mjs 1000000 1 parquet rescan 0 12 grouped

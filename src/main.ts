@@ -75,7 +75,7 @@ const inventory = workspace((t, p, pair) => {
     : 'Bind both exports in table Details to compare. You can save the mapping first.'
   render()
   message('idle', 'Review and approve this table pair before comparing.')
-}, (t) => ({ walk: sessionWalks.get(t), related: sessionReferences.get(t) }))
+}, (t) => ({ walk: sessionWalks.get(t), related: sessionReferences.get(t) }), (t, file) => sessionWalks.set(t, file))
 function screen(show: boolean) {
   planning = show
   get('title').textContent = show
@@ -811,6 +811,7 @@ input('translate').onchange = () => {
 input('walkFile').onchange = async () => {
   const file = input('walkFile').files?.[0]
   if (!file) return
+  if (linked) inventory.invalidate(linked)
   discard()
   busy(true)
   walkFile = undefined
